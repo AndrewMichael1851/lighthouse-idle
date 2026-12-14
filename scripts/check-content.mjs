@@ -1,6 +1,6 @@
 // Content check (run by `npm run build` and CI). Loads the game tables from site/js/data.js and fails
-// with a list of problems when a recipe, module, floor, zone or tool names something that does not exist,
-// a level is out of range, a skill can never be started, or the service worker caches a missing file.
+// with a list of problems when something names a resource, tile or class that does not exist, the chart
+// has holes or unreachable tiles, numbers are out of range, or the service worker caches a missing file.
 // Same idea as the design check in the portfolio site and AEC Showbook: catch mistakes before they deploy.
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,71 +12,67 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { ITEMS, MODULES, SKILLS, TOOL_TIERS, FLOORS, ENEMIES, ZONES };', ctx, { filename: 'site/js/data.js' })
-const { ITEMS, MODULES, SKILLS, TOOL_TIERS, FLOORS, ENEMIES, ZONES } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS };', ctx, { filename: 'site/js/data.js' })
+const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS } = ctx.__t
 
-const item = (id, where) => { if (id !== 'coins' && !ITEMS[id]) bad(`${where}: unknown item "${id}"`) }
-const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { item(id, where); if (!(n > 0)) bad(`${where}: amount of ${id} must be above 0`) } }
-const TYPES = ['lamp', 'cannon', 'gear', 'hull']
+const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
+const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
+const tileIds = new Set(TILES.map((t) => t.id))
+const icon = (s, where) => { if (typeof s !== 'string' || !/^<(path|circle|rect|ellipse)/.test(s)) bad(`${where}: icon should be SVG shapes`) }
 
-// Items
-for (const [id, it] of Object.entries(ITEMS)) {
-  if (it.id !== id) bad(`ITEMS.${id}: id field is "${it.id}"`)
-  if (!it.name) bad(`ITEMS.${id}: no name`)
-  if (!(it.val >= 0)) bad(`ITEMS.${id}: sell value must be 0 or more`)
-  if (!/^#[0-9a-f]{6}$/i.test(it.col)) bad(`ITEMS.${id}: colour "${it.col}" is not #rrggbb`)
+for (const [id, r] of Object.entries(RES)) { if (!r.name) bad(`RES.${id}: no name`); if (!(r.val >= 0)) bad(`RES.${id}: val must be 0 or more`); icon(r.icon, `RES.${id}`); if (!['raw', 'made', 'supply', 'rare'].includes(r.kind)) bad(`RES.${id}: kind "${r.kind}"`) }
+for (const k of ['oil', 'ration', 'bandage', 'tonic', 'coins', 'relic', 'essence']) if (!RES[k]) bad(`RES: the engine needs "${k}"`)
+
+const bIds = new Set()
+for (const b of BUILDINGS) {
+  if (bIds.has(b.id)) bad(`BUILDINGS: duplicate id "${b.id}"`)
+  bIds.add(b.id)
+  if (!b.name || !b.blurb) bad(`BUILDINGS.${b.id}: needs a name and blurb`)
+  if (b.unlock && !tileIds.has(b.unlock)) bad(`BUILDINGS.${b.id}: unlock tile "${b.unlock}" does not exist`)
+  costs(b.base, `BUILDINGS.${b.id} cost`)
+  if (!(b.grow > 1)) bad(`BUILDINGS.${b.id}: grow must be above 1`)
+  if (b.make) { costs(b.make.in, `BUILDINGS.${b.id} inputs`); costs(b.make.out, `BUILDINGS.${b.id} outputs`); if (!(b.make.t > 0)) bad(`BUILDINGS.${b.id}: make.t must be above 0`); if (!b.slots) bad(`BUILDINGS.${b.id}: makes things but has no worker slots`); if (b.make.bonus) res(b.make.bonus[0], `BUILDINGS.${b.id} bonus`) }
 }
+for (const id of ['cottages', 'harbour', 'press', 'tavern', 'chapel', 'infirmary', 'workshop']) if (!bIds.has(id)) bad(`BUILDINGS: the engine needs "${id}"`)
 
-// Modules
-for (const [id, m] of Object.entries(MODULES)) {
-  if (!TYPES.includes(m.type)) bad(`MODULES.${id}: type "${m.type}" is not one of ${TYPES.join(', ')}`)
-  const need = { lamp: ['dps', 'range', 'reveal', 'oil'], cannon: ['dmg', 'int', 'range'], gear: ['rate', 'regen'], hull: ['hp', 'armor'] }[m.type] || []
-  for (const k of need) if (typeof m[k] !== 'number') bad(`MODULES.${id}: ${m.type} needs a number for ${k}`)
+for (const [id, c] of Object.entries(CLASSES)) {
+  if (!['front', 'back'].includes(c.line)) bad(`CLASSES.${id}: line must be front or back`)
+  if (!(c.hp > 0 && c.atk > 0)) bad(`CLASSES.${id}: hp and atk must be above 0`)
+  if (c.unlock && !tileIds.has(c.unlock)) bad(`CLASSES.${id}: unlock tile "${c.unlock}" does not exist`)
+  if (!c.name || !c.perk || !c.blurb || !c.portrait) bad(`CLASSES.${id}: needs name, perk, blurb and portrait`)
 }
+if (FIRST_NAMES.length < 10 || LAST_NAMES.length < 10) bad('Name lists are too short for recruits')
+for (const [id, q] of Object.entries(QUIRKS)) { if (!q.name || typeof q.good !== 'boolean') bad(`QUIRKS.${id}: needs a name and good true/false`); for (const w of q.where || []) if (!TYPES[w]) bad(`QUIRKS.${id}: unknown tile type "${w}"`) }
+for (const [id, t] of Object.entries(TYPES)) { costs(t.loot, `TYPES.${id} loot`); icon(t.icon, `TYPES.${id}`) }
 
-// Skills and actions
-const skillIds = new Set(), keys = new Set(), made = new Set()
-for (const sk of SKILLS) {
-  if (skillIds.has(sk.id)) bad(`SKILLS: duplicate skill id "${sk.id}"`)
-  skillIds.add(sk.id)
-  for (const k of ['name', 'noun', 'col', 'icon', 'blurb']) if (!sk[k]) bad(`SKILLS.${sk.id}: no ${k}`)
-  if (!sk.acts.some((a) => a.lv === 1)) bad(`SKILLS.${sk.id}: nothing to do at level 1, so the skill can never start`)
-  for (const a of sk.acts) {
-    const where = `SKILLS.${sk.id}.${a.id}`
-    if (keys.has(`${sk.id}:${a.id}`)) bad(`${where}: duplicate action id in this skill`)
-    keys.add(`${sk.id}:${a.id}`)
-    if (!(a.lv >= 1 && a.lv <= 99)) bad(`${where}: level ${a.lv} is outside 1 to 99`)
-    if (!(a.t > 0)) bad(`${where}: action time must be above 0`)
-    if (!(a.xp > 0)) bad(`${where}: xp must be above 0`)
-    costs(a.inp, `${where} inputs`)
-    costs(a.out, `${where} outputs`)
-    if (!Object.keys(a.out).length) bad(`${where}: makes nothing`)
-    for (const id of Object.keys(a.out)) made.add(id)
-  }
+// The chart: unique ids and places, inside the 5 by 8 grid, every tile reachable from the lighthouse.
+const at = new Map()
+for (const t of TILES) {
+  if (!TYPES[t.type]) bad(`TILES.${t.id}: unknown type "${t.type}"`)
+  if (!(t.x >= 0 && t.x <= 4 && t.y >= 0 && t.y <= 7)) bad(`TILES.${t.id}: outside the chart`)
+  const k = `${t.x},${t.y}`
+  if (at.has(k) || (t.x === LIGHTHOUSE.x && t.y === LIGHTHOUSE.y)) bad(`TILES.${t.id}: shares a square with another tile or the lighthouse`)
+  at.set(k, t)
+  if (!(t.d >= 1 && t.rooms >= 2 && t.rooms <= 12)) bad(`TILES.${t.id}: danger or rooms out of range`)
 }
+if (TILES.length !== tileIds.size) bad('TILES: duplicate ids')
+const seen = new Set(), queue = TILES.filter((t) => t.y === 0)
+while (queue.length) { const t = queue.shift(); if (seen.has(t.id)) continue; seen.add(t.id); for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const n = at.get(`${t.x + dx},${t.y + dy}`); if (n) queue.push(n) } }
+for (const t of TILES) if (!seen.has(t.id)) bad(`TILES.${t.id}: can never be reached`)
+if (!TILES.some((t) => t.boss)) bad('TILES: there should be at least one guardian tile for a beacon')
 
-// Tools, floors, enemies, zones
-TOOL_TIERS.forEach((t, i) => { costs(t.cost, `TOOL_TIERS[${i}] ${t.metal}`); if (i && t.lv <= TOOL_TIERS[i - 1].lv) bad(`TOOL_TIERS[${i}]: level should rise tier by tier`) })
-FLOORS.forEach((f, i) => {
-  costs(f.cost, `FLOORS[${i}] ${f.name}`)
-  if (i && !TYPES.includes(f.slot)) bad(`FLOORS[${i}] ${f.name}: slot "${f.slot}" is not one of ${TYPES.join(', ')}`)
-})
-for (const [id, e] of Object.entries(ENEMIES)) for (const k of ['hp', 'spd', 'dmg', 'armor', 'fog']) if (typeof e[k] !== 'number') bad(`ENEMIES.${id}: no number for ${k}`)
-const zoneIds = new Set(), dropped = new Set()
-for (const z of ZONES) {
-  if (zoneIds.has(z.id)) bad(`ZONES: duplicate zone id "${z.id}"`)
-  zoneIds.add(z.id)
-  for (const f of z.foes) if (!ENEMIES[f]) bad(`ZONES.${z.id}: unknown enemy "${f}"`)
-  if (z.foes.length !== 2) bad(`ZONES.${z.id}: the engine expects exactly 2 foes (common, then rare)`)
-  for (const [id, ch, n] of z.loot) { item(id, `ZONES.${z.id} loot`); dropped.add(id); if (!(ch > 0 && ch <= 1)) bad(`ZONES.${z.id} loot ${id}: chance must be above 0 and at most 1`); if (!(n > 0)) bad(`ZONES.${z.id} loot ${id}: amount must be above 0`) }
-}
+LAMP.forEach((l, i) => { costs(l.cost, `LAMP[${i}]`); if (i && l.reach <= LAMP[i - 1].reach) bad(`LAMP[${i}]: reach should rise level by level`) })
+for (const [k, g] of Object.entries(GEAR)) g.tiers.forEach((t, i) => costs(t.cost, `GEAR.${k}[${i}]`))
+for (const [k, d] of Object.entries(DEFENSES)) costs(d.base, `DEFENSES.${k}`)
+if (!tileIds.has(STORM.start)) bad(`STORM.start: unknown tile "${STORM.start}"`)
+const gIds = new Set()
+for (const g of GOALS) { if (gIds.has(g.id)) bad(`GOALS: duplicate id "${g.id}"`); gIds.add(g.id); costs(g.reward, `GOALS.${g.id} reward`) }
+// Every goal needs a check in the engine.
+const engine = readFileSync(join(site, 'js/game.js'), 'utf8')
+const checks = engine.match(/const GOAL_DONE = \{([\s\S]*?)\n\};/)
+for (const g of GOALS) if (!checks || !new RegExp(`\\b${g.id}:`).test(checks[1])) bad(`GOALS.${g.id}: no check in GOAL_DONE in game.js`)
 
-// Every module can be crafted, and every item can be obtained somewhere (rusty_swivel ships with a new save).
-for (const id of Object.keys(MODULES)) if (id !== 'rusty_swivel' && !made.has(id)) bad(`MODULES.${id}: no Engineering action makes it`)
-const start = new Set(['coins', 'cannonball', 'lamp_oil', 'rusty_swivel'])
-for (const id of Object.keys(ITEMS)) if (!made.has(id) && !dropped.has(id) && !start.has(id)) bad(`ITEMS.${id}: nothing makes or drops it`)
-
-// The service worker must only list files that exist, or install fails and the game stops working offline.
+// Service worker
 const sw = readFileSync(join(site, 'sw.js'), 'utf8')
 const files = sw.match(/const FILES = \[([\s\S]*?)\]/)
 if (!/const CACHE = '[^']+'/.test(sw)) bad('site/sw.js: no CACHE name found')
@@ -87,4 +83,4 @@ if (problems.length) {
   console.error(`Content check found ${problems.length} problem${problems.length > 1 ? 's' : ''}:\n  ` + problems.join('\n  '))
   process.exit(1)
 }
-console.log(`Content check passed: ${Object.keys(ITEMS).length} items, ${SKILLS.length} skills, ${keys.size} actions, ${Object.keys(MODULES).length} modules, ${ZONES.length} zones.`)
+console.log(`Content check passed: ${Object.keys(RES).length} resources, ${BUILDINGS.length} buildings, ${Object.keys(CLASSES).length} classes, ${Object.keys(QUIRKS).length} quirks, ${TILES.length} tiles, ${GOALS.length} goals.`)

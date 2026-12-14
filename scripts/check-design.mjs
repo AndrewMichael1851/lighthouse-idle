@@ -11,7 +11,7 @@ const problems = []
 const bad = (msg) => problems.push(msg)
 
 // The first version's stylesheet is exempt until the new UI replaces it.
-const LEGACY = new Set(['css/style.css'])
+const LEGACY = new Set([])
 
 const tokensSrc = readFileSync(join(site, 'css/tokens.css'), 'utf8')
 const tokens = new Map([...tokensSrc.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))

@@ -13,7 +13,7 @@ Owner: Andrew, on personal accounts only. Last checked: 2026-12-14.
 | Live URL | https://lighthouse-idle.andrewmichael1851.workers.dev | Connected 2026-12-14 |
 | Fallback | GitHub Pages, https://andrewmichael1851.github.io/lighthouse-idle/ | Serves the repo root, which redirects to `site/` |
 | Checks | GitHub Actions workflow `Check` (`.github/workflows/check.yml`) | Runs on every pull request and push to `main` |
-| Player data | Each player's browser (`localStorage`, key `brasswick-save-v1`) | Nothing is stored on a server |
+| Player data | Each player's browser (`localStorage`, key `brasswick-save-v2`) | Nothing is stored on a server |
 | Secrets | None | |
 
 ## Cloudflare Workers (build and deploy)
@@ -24,7 +24,7 @@ Owner: Andrew, on personal accounts only. Last checked: 2026-12-14.
 - `wrangler.jsonc` serves `./site` as static assets; there is no `main` script, so every request is a plain file. `site/_headers` adds the security headers and is not served itself.
 - **Manual deploy** (from a personal computer): `npm ci && npm run build && npx wrangler login && npx wrangler deploy`.
 - **To redo from scratch:** Workers & Pages > Create > Import a repository > pick this repo, name it `lighthouse-idle`, and set the build and deploy commands above.
-- **Custom domain (not set up):** to add one later, buy or move the domain into the same Cloudflare account and add a `routes` block with `custom_domain: true` to `wrangler.jsonc`, as the portfolio site and AEC Showbook do. Players' saves stay with the old address, so they'd move them with Town > Copy save code.
+- **Custom domain (not set up):** to add one later, buy or move the domain into the same Cloudflare account and add a `routes` block with `custom_domain: true` to `wrangler.jsonc`, as the portfolio site and AEC Showbook do. Players' saves stay with the old address, so they'd move them with Lamp > Copy save code.
 
 ## GitHub Pages (fallback)
 
@@ -46,7 +46,7 @@ Owner: Andrew, on personal accounts only. Last checked: 2026-12-14.
 
 - **Build fails on Cloudflare:** open the build log in the Worker's Deployments tab. `npm run build` prints the exact file and table entry for content mistakes. Run it locally to reproduce.
 - **Game blank or broken after a deploy:** check the browser console. A blocked request (CSP) means something new loads from another site; add that host to `site/_headers`. To roll back, revert the commit on `main`, or in Cloudflare pick the previous deployment and choose Rollback.
-- **A player's save looks wrong:** they can paste a save code from before (Town > Load save code). Saves are never touched by deploys, only by game code, so check the last change to the load and `fresh()` logic in `site/js/game.js`.
+- **A player's save looks wrong:** they can paste a save code from before (Lamp > Load save code). Saves are never touched by deploys, only by game code, so check the last change to the load and `fresh()` logic in `site/js/game.js`.
 
 ## Free-plan limits (checked 2026-12-14)
 

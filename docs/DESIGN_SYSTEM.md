@@ -176,4 +176,4 @@ These are the rules for making it fun and rewarding, drawn from idle game practi
 - the reduced motion block is missing from `components.css`;
 - a text token falls under 4.5:1 contrast on the panel or background.
 
-`site/css/style.css`, the first version's stylesheet, is exempt until the new UI replaces it.
+Every stylesheet in `site/css/` is checked; there are no exemptions.

@@ -1,117 +1,108 @@
 # How Brasswick Light is built
 
-A tour of the code for anyone (or any agent) about to change it. Keep this file up to date when the structure, the save format or a core rule changes.
-
-Last checked: 2026-12-14.
+The structure of the code, the save, the loop and the simulations. Read this before changing code. Gameplay rules and numbers are in [GAME_DESIGN.md](GAME_DESIGN.md); how things look is in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 
 ## Principles
 
-- **No build step, no dependencies at runtime.** `site/` is deployed exactly as it is in the repo. Two classic `<script>` tags, `data.js` then `game.js`, share globals. That keeps the game easy to host anywhere (Cloudflare, GitHub Pages, any static server) and easy to read.
-- **Content is data.** Everything a player can get, make or fight is a table entry in `site/js/data.js`. The engine never names a specific item, skill or zone, except a few starting items (cannonballs, lamp oil, the rusty swivel) and the defense supplies it consumes (`cannonball`, `lamp_oil`).
-- **One simulation, live and offline.** The same step functions run every frame and when catching up after time away, so offline progress always matches what would have happened.
-- **Saves are forever.** No prestige, so a player's save is months of progress. Any change must load old saves (see [Keeping saves safe](../CONTRIBUTING.md#keeping-saves-safe)).
+- **Static and offline.** Plain HTML, CSS and JavaScript in `site/`, no framework or build step. A service worker keeps it playable offline.
+- **Content is data.** Every resource, building, class, quirk, tile, lamp level, gear tier, defense and goal is an entry in `site/js/data.js`. The engine reads the tables.
+- **Deterministic runs.** An expedition is rolled in full from a seed when it sets out, so watching and being away give the same result.
+- **One look.** All styling goes through the design system tokens and `bw-` components.
 
 ## Files
 
-| File | What it holds |
+| File | What it does |
 |---|---|
-| `site/index.html` | Page shell: `#scene` canvas and HUD, `#act` action bar, `#main` panel, `#nav` bottom tabs, toast and modal containers. Loads the font, CSS and the two scripts. |
-| `site/css/style.css` | All styles. Colours and fonts are CSS variables in `:root`. Safe-area insets for the iPhone notch and home bar. |
-| `site/js/data.js` | Content tables, in order: `SHAPES` (8 × 8 icon pixel art), `ITEMS`, `MODULES` (which also adds each module to `ITEMS`), `SKILLS` with their actions, `TOOL_TIERS`, `FLOORS`, `ENEMIES`, `ZONES`. |
-| `site/js/game.js` | Engine and UI, in sections marked `// ---------- name ----------`: helpers, tables (derived lookups and the xp curve), state (load, save), skills, tower and defense, time (step and offline catch-up), icons, UI pages, toasts and modal, input, pixel scene, loop. |
-| `site/sw.js` | Service worker. Caches the game's files for offline play. |
-| `site/manifest.webmanifest`, `site/icons/` | Install name, colours and icons for the home screen. |
-| `site/_headers` | Security headers and the Content-Security-Policy, applied by Cloudflare. |
-| `scripts/check-content.mjs` | Validates `data.js`; run by `npm run build` and CI. |
+| `site/index.html` | Page shell: top bar, scene holder, main panel, bottom nav, toasts, sheet |
+| `site/css/tokens.css` | Design tokens (colour, type, space, size, motion) |
+| `site/css/components.css` | Shared `bw-` components and ambient motion |
+| `site/css/game.css` | Screen layout: chart, building cards, stores, sheets, picker |
+| `site/styleguide.html` | Live style guide |
+| `site/js/data.js` | All game content tables |
+| `site/js/game.js` | Engine, simulations, UI rendering, input and loop |
+| `site/sw.js` | Service worker |
+| `scripts/check-content.mjs` | Checks the data tables agree (build and CI) |
+| `scripts/check-design.mjs` | Checks styles stay on the design system (build and CI) |
+| `scripts/playtest.cjs` | Balance bot (Playwright), run by hand |
 
 ## Game state and saves
 
-All progress is one object `S`, saved as JSON in `localStorage` under the key `brasswick-save-v1` every 10 seconds, after each purchase or change, and when the page is hidden or closed.
+One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 10 seconds and when the page hides. The first version's save (`brasswick-save-v1`) is left alone; the pivot started fresh on purpose.
 
-```js
-{
-  v: 1,                         // save format version
-  coins: 0,
-  bank:  { itemId: count },     // every item the player holds
-  xp:    { skillId: xp },
-  mc:    { 'skill:action': n }, // mastery: times each action has been done
-  tools: { skillId: tier },     // 0 to 5
-  floors: 1,                    // floors built, 1 to FLOORS.length
-  slots: { lamp: [id|null], cannon: [...], gear: [...], hull: [...] },
-  act:   null | { k: 'skill', key, p } | { k: 'def', z, wave },
-  zones: { zoneId: { best } },
-  last, start,                  // timestamps (ms); last drives offline progress
-  st:    { acts, waves, kills, sold },
-  seen:  false                  // welcome shown
-}
-```
+| Field | Holds |
+|---|---|
+| `res` | Resource amounts by id |
+| `b` | Per building: `lv`, workers `w`, production progress `acc` |
+| `pop`, `popAcc` | Villagers and time toward the next arrival |
+| `heroes` | `id`, `name`, `cls`, `lv`, `xp`, `hp` (share 0 to 1), `strain`, `quirks`, `out`, `bed` |
+| `gear`, `lamp`, `def` | Shared gear tiers, lamp level, defense levels |
+| `cleared`, `beacons` | Clear counts by tile id; lit beacons by tile id |
+| `runs` | Expeditions: tile, hero ids, start, end, the rolled outcome `o`, unused supplies `back`, `done` |
+| `recruits`, `recruitAt` | Tavern offers and when they refresh |
+| `storm` | `next` time, `count`, `held`, the live `sim`, the `last` report |
+| `damaged` | Building id to the time storm damage ends |
+| `goal`, `retreat`, `st` | Keeper's log position, turn-back setting, records |
 
-On load, the saved object is merged over `fresh()`, so a field added in a later version gets its default in older saves. `fitSlots()` then grows the slot arrays to match the floors built. The save code in Town is the same JSON, base64 encoded.
-
-Ids are what saves store: item ids in `bank` and `slots`, skill ids in `xp` and `tools`, `skill:action` keys in `mc` and `act`, zone ids in `zones`. Zone *indexes* are stored in `act.z`, so zones must only ever be added at the end of `ZONES`.
+`fresh()` defines every field. Loading merges a save over `fresh()`, so new fields get defaults.
 
 ## The loop
 
-- `requestAnimationFrame(frame)` runs every frame: `tick()` advances the game by real elapsed time, the scene is drawn (only while visible), the action bar is updated, and the panel is re-rendered at most every 400 ms (600 ms on the Defend page) when something changed (`dirty`).
-- `setInterval(tick, 1000)` keeps time moving when frames are throttled.
-- `tick()` measures elapsed wall time. Up to 5 seconds is a normal `step(dt)`; more than that (the phone was locked, the tab was in the background) goes to `catchUp()`.
-- `step(dt)` runs the current action: `skillStep` for skills, or `defStep` in slices of at most 0.25 s for defense.
+`requestAnimationFrame` calls `tick()` every frame. `tick` measures real time since the last call:
 
-## Skills
+- Under 5 seconds: `step(ms)` runs production, recovery and any live storm.
+- Over 5 seconds (the tab slept): `catchUp(ms)` runs the offline path.
 
-`startAct(key)` checks the level and inputs and sets `S.act`. `skillStep(dt)` adds time to the action's progress and completes as many actions as fit, each one paying inputs, adding outputs (doubled on a mastery roll), xp and mastery. If inputs run out, the action stops. Action time is `base × (1 − 0.06 × tool tier) × (1 − 0.002 × mastery)`.
+The UI re-renders once a second when something changed or a timer is on screen, and otherwise only updates timers in place (`data-end` attributes).
 
-The xp table `XPT` is built once at startup from the formula in [GAME_DESIGN.md](GAME_DESIGN.md#levels-and-xp).
+## Town
 
-## Tower and defense
+`produce(ms)` adds `ms × workers` to each building's progress, works out how many recipe cycles that buys, caps it by the inputs in stores, then pays inputs and adds outputs in one go. Bonus outputs (salvage, ore) are rolled per cycle. Villagers arrive every 3 minutes up to the cottage cap.
 
-`tower()` adds up the fitted modules into hull HP, armour, fire rate, repair, the lamp and the list of cannons. Nothing about the tower is stored except the slots and floors.
+`recover(ms)` sorts heroes at home by strain, gives the beds out in that order (chapel first) and lowers strain and raises health.
 
-A defense run lives in `D` (not saved): wave, tower HP, live foes, spawn timer, cannon cooldowns, lamp oil burn, effects and the log. Positions are on a 0 to about 82 track from the sea to the tower. Each `defStep`:
+## Expeditions
 
-1. Between waves, repairs the tower and counts down to the next wave.
-2. Spawns foes one at a time (1.1 s apart), scaled by wave.
-3. Burns lamp oil; the lamp is lit only while there is oil.
-4. Moves foes toward the tower; foes at the tower deal damage, reduced by armour (at least 20% always lands). The lit lamp's beam hurts foes in range.
-5. Fires each cannon as its cooldown allows, at the nearest foe in range that isn't hidden by fog, using one cannonball a shot.
-6. Applies repair, removes dead foes, and handles a fallen tower (back 5 waves) or a cleared wave (loot, best wave, next wave).
+`simRun(tile, heroIds, supplies, turnBackAt, seed)` plays the whole run with a seeded random generator and returns the room log with times, loot, used supplies, new quirks, and each hero's end strain, health and experience. `sendRun` stores that on the run; the Map shows the log entries whose time has passed; `collect` applies it when the player welcomes the party home. `odds()` runs `simRun` 40 times with fixed seeds for the planner.
 
-Only `S.act` (zone and current wave) persists, so a reload starts a fresh run at the saved wave.
+## The chart
+
+`inReach(tile)` is the lamp's row reach or 2 tiles around a lit beacon. `openTile(tile)` adds the rule that it must touch a cleared tile or the lighthouse. Clearing a guardian tile for the first time lights its beacon in `collect`.
+
+## Storm nights
+
+`stormStart()` builds a wave simulation from the deepest danger cleared, the storm count and the beacons. `stormStep(dt)` spawns foes, moves them toward the wall, spends the tower's damage per second on the nearest, and lets foes at the wall wear it down. `stormEnd(held)` pays out, applies any breach and schedules the next storm. Online the storm runs in real time and its foes are drawn in the scene; offline `catchUp` runs it to the end in half-second steps.
 
 ## Offline catch-up
 
-`catchUp(sec)` caps time away at 12 hours, snapshots the bank, xp, coins and stats, sets `OFF = true` (which silences toasts and visual effects) and runs the same step functions: skills in one call, defense in 0.5 s slices. It then compares before and after and shows the "While you were away" modal for absences of a minute or more. It runs at startup (from `S.last`) and whenever `tick()` sees a gap.
+`catchUp` caps the time at 24 hours and steps a minute at a time: production, recovery, and the storm when its time comes (the catch-up clock `CUR` is used for scheduling). Runs need no stepping; they were rolled when sent. It then opens the welcome back sheet with resource changes and parties waiting.
 
 ## Rendering
 
-- **Pages** are functions (`pSkills`, `pSkill`, `pBank`, `pTower`, `pDefend`, `pTown`) that return HTML strings; `render()` puts the current page into `#main`. Any text from data goes through `esc()`.
-- **Input** is one delegated click listener that reads `data-*` attributes on buttons (`data-act`, `data-fit`, `data-floor`, `data-def`, ...).
-- **Live bits** (progress bars, defense HP) are updated by `live()` every frame without a full re-render.
-- **Icons**: `iconURL(shape, colour)` draws an 8 × 8 shape from `SHAPES` onto a small canvas with a darker outline and lighter highlight, and caches the data URL.
-- **Scene**: a 184 × 100 canvas scaled with `image-rendering: pixelated`. The sky gradient and cliff are drawn once to an offscreen canvas; each frame adds clouds, lightning, lit windows, chimney smoke while crafting, the lighthouse with its fitted cannons and lamp beam, the sea, activity sprites, foes during a defense, and rain.
+- Screens are template strings rendered into `#main` (`pMap`, `pParty`, `pTown`, `pLamp`), sheets into `#sheet`. Text from data goes through `esc()`.
+- The scene is one inline SVG built once (`sceneSvg`) with groups the engine updates: town houses and lit windows, beacons on the horizon, the beam's length, storm foes. Motion uses the shared `bw-` classes.
+- Icons are inline stroke SVG from `RES[...].icon` and `TYPES[...].icon`; portraits are SVG silhouettes per class.
 
 ## Service worker and updates
 
-`site/sw.js` caches the files in its `FILES` list under the name in `CACHE`.
-
-- The game's own files are **network first**: online players always get the newest version, and the cache is the fallback offline.
-- Google Fonts are **cache first**, since they never change.
-- On activate, caches with any other name are deleted.
-
-Bump `CACHE` (for example `brasswick-v2` to `brasswick-v3`) in every release that changes a file, and add any new file to `FILES`. The content check fails if `FILES` lists a file that doesn't exist. `site/_headers` sends `sw.js` with `Cache-Control: no-cache` so phones see a new worker promptly.
+`sw.js` caches the files in `FILES` under `CACHE`. The game's own files are network first (so updates arrive), fonts cache first. Bump `CACHE` on every release that changes `site/`.
 
 ## Adding content
 
-All of these are edits to `site/js/data.js` only. Run `npm run build` afterwards; it lists anything that doesn't line up.
-
-- **Item:** `it('id', 'Name', sellValue, 'shape', '#rrggbb')`. Use an existing shape from `SHAPES`, or add a new 8 × 8 shape (`a` main colour, `b` outline, `c` highlight, `.` empty).
-- **Action:** add `a(id, name, level, seconds, xp, inputs, outputs)` to a skill's `acts`. Leave outputs out to make one of the item with the action's id. Keep actions in level order; the skill page lists them as written.
-- **Module:** add to `MODULES` with its type's stats, then add an Engineering action that makes it. It becomes an item automatically, valued by its tier.
-- **Skill:** add an entry to `SKILLS` with `id`, `name`, `noun` (its tool), `col`, `icon`, `blurb` and `acts`, including at least one level 1 action. The skills grid, tools, xp, mastery and offline summary all pick it up.
-- **Floor, enemy, zone:** add to the end of `FLOORS`, `ENEMIES` or `ZONES`. A zone has exactly two foes (common, then rare) and a loot table of `[item, chance, amount]`.
-
-Never rename or remove an existing id, and update [GAME_DESIGN.md](GAME_DESIGN.md) when the change affects how the game plays.
+- **A tile:** one entry in `TILES` with a free square next to another tile. The content check fails if it can't be reached.
+- **A building:** an entry in `BUILDINGS`; with `make` it gets workers. `unlock` names a tile.
+- **A hero class:** an entry in `CLASSES` and a portrait in `PORTRAITS` in `game.js`.
+- **A quirk:** an entry in `QUIRKS` using the effect keys `atk`, `hp`, `strain`, `loot`, `oil`, `xp`, with `where` and `party` as needed.
+- **A goal:** an entry in `GOALS` and a check in `GOAL_DONE` in `game.js` (the content check enforces it).
+- Append; don't rename or remove ids a save can hold.
 
 ## Debugging
 
-`window.__bw.S()` returns the live state and `window.__bw.D()` the current defense run, for poking at in the browser console. For example, `__bw.S().bank.lamp_oil = 500` in a local copy.
+`window.__bw` holds test hooks:
+
+| Hook | Does |
+|---|---|
+| `__bw.S()` | The live save state |
+| `__bw.sim(tileId, heroIds, supplies?)` | Rolls one run and returns the outcome |
+| `__bw.odds(tileId, heroIds, supplies?)` | The planner's odds |
+| `__bw.skip(ms)` | Moves the game clock forward, as if you were away |
+| `__bw.send`, `__bw.collect`, `__bw.openTile`, `__bw.buildCost`, `__bw.recruitCost`, `__bw.render` | Engine functions for scripts |

@@ -1,115 +1,137 @@
 # Brasswick Light game design
 
-What the game is, why it's shaped the way it is, and how each system plays. Keep this file up to date when a system or a number changes; the tables in `site/js/data.js` are the source of truth for content, and this doc explains the intent behind them.
-
-Owner: Andrew. Last checked: 2026-12-14.
+What the game is, why it works the way it does, and the numbers behind it. Read this before changing gameplay. How things look and read is in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md); how it's built is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## The pitch
 
-You are the keeper of an old clockwork lighthouse above the harbour town of Brasswick, on a coast where the storms keep getting worse. Gather from the shore, the sea and the cliffs, turn what you find into metal, glass, oil and clockwork, and build the lighthouse up floor by floor into a fortress that holds the light against whatever the storm sends.
+The fog came in off the sea and never left. Brasswick Light is the last lamp burning on the coast. You run the small town around it, send parties of keepers into the fog to chart the drowned coast tile by tile, and light beacons that push the fog back for good. Every few days a storm night rolls in and the town has to hold its sea wall.
+
+It is a gothic party-expedition game made gentle and idle: nobody dies, nothing is lost for good, and everything runs while you are away.
 
 ## Design pillars
 
-These came from Andrew's picks when the game was planned (2026-12-13). New features should fit all of them.
-
-| Pillar | What it means in practice |
-|---|---|
-| **Long-term progression, no resets** | No prestige. Levels, items, floors and tools are permanent. Progress comes from steady growth over weeks, like Melvor Idle, not from wiping and restarting faster. |
-| **Many paths forward** | Something useful to do at every point: level a gathering skill, push a crafting chain, upgrade a tool, build a floor, or defend a zone. Skills feed each other so no skill is a dead end. |
-| **Skills first, defense second** | Skilling is the core loop. Tower defense is a separate mode that pays out loot you can't get any other way, and it's where crafted gear gets used. |
-| **The tower is the character** | There's no keeper gear or inventory of armour. All combat power is the lighthouse: floors open slots, crafted modules fill them. |
-| **Idle, phone-first** | One action at a time that keeps running while the phone is locked (up to 12 hours). Short check-ins are rewarded; nothing punishes being away. Built for an iPhone home screen first. |
-| **Flat and readable** | Melvor-like menus for the numbers, plus a small animated flat pixel scene for atmosphere. No 3D. |
-| **Original** | Setting, names, art and numbers are our own. Inspirations (Melvor Idle, Unnamed Space Idle, idle tower defense games, Revolution Idle) inform the feel, not the content. |
+1. **No resets.** Everything you earn is permanent: tiles, beacons, buildings, hero levels.
+2. **Gentle gothic.** Dread in the tone (fog, strain, drowned chapels), kindness in the rules. A bad run turns back with part of its loot. Strain heals with time.
+3. **Choices with trade-offs.** Who goes, what they carry, which way to push, who stays home for the storm.
+4. **Progress you can see.** The chart fills in, the beam reaches further, the town grows lights.
+5. **Phone first, idle first.** Short check-ins and long absences both pay. Flat 2D, the Brass and soot look.
 
 ## Core loop
 
-1. Pick one action: a skill action (gather or craft) or defending a zone.
-2. It repeats on its own, in the foreground and while you're away.
-3. Spend what it produces on the next step: inputs for higher crafts, tool upgrades, tower modules, floors.
-4. New levels unlock new actions; new floors unlock new module slots; holding wave 10 in a zone opens the next zone.
+1. Collect parties that came home: loot, a story of the run, strain, levels and quirks.
+2. Rest the strained heroes; spend materials on buildings, gear and the lamp.
+3. Put villagers to work in the town so supplies keep coming.
+4. Pick a tile on the chart, pick up to 4 heroes and their supplies, and send them. The game shows the odds first.
+5. Close the game. Runs, the town, recovery and storms all keep going for up to 24 hours.
 
-## Skills
+Goals sit at three distances: the next run (minutes), the next tile or building (a session), and the next beacon or lamp (days). The keeper's log on the Map screen always shows one goal with a reward, and teaches the game in order.
 
-Eight skills, levels 1 to 99. Each action has a level requirement, a time and an xp reward.
+## The town
 
-| Skill | Kind | Makes | Feeds |
-|---|---|---|---|
-| Beachcombing | Gathering | Sand, driftwood, kelp, sea glass, brass scrap, ambergris, storm pearls, ironwood, abyssal amber | Glassblowing, Oilworks, Tinkering, Engineering, floors |
-| Fishing | Gathering | Sprat up to leviathan eel | Oilworks |
-| Mining | Gathering | Stone, copper, tin, coal, iron, quartz, silver, cobalt, storm crystal | Smelting, Glassblowing, floors |
-| Smelting | Crafting | Ingots from copper to stormsteel, and cannonballs | Tinkering, Glassblowing, Engineering, tools, floors |
-| Tinkering | Crafting | Wire, gears, springs, fittings, clockwork cores, storm engines | Engineering, Glassblowing, tools |
-| Glassblowing | Crafting | Panes, lenses, chimneys, prisms, mirrors, Fresnel and storm lenses | Engineering (lamps) |
-| Oilworks | Crafting | Lamp oil, tar, lubricant, glow essence, abyss fuel | Lamps in defense, Tinkering, Engineering |
-| Engineering | Crafting | Every tower module | The tower |
+Villagers arrive one every 3 minutes until the cottages are full (3 plus 2 per cottage level). Each one can work a building; each production building has 1 or 2 worker slots per level. A worker runs the building's recipe once every `t` seconds, 8% faster per building level.
 
-The web is deliberate: a storm beacon needs Glassblowing (storm lens), Tinkering (storm engine) and Oilworks (abyss fuel), which in turn reach back through Smelting, Mining, Fishing and Beachcombing. A run of defense needs cannonballs (Smelting) and lamp oil (Oilworks), so defense keeps the skills busy too.
-
-### Levels and xp
-
-xp to go from level L to L+1 is `floor(50 × 1.1^L + 30 × L)`. Level 99 is the cap. The curve is gentle early and grows about 10% a level, so the top tiers are a long-term goal.
-
-### Mastery
-
-Each action has its own mastery, from the number of times it has been done: `mastery = min(99, floor(sqrt(count × 0.5)))`. Each mastery level gives 0.2% faster action time and 0.3% chance of double output (at mastery 99: about 20% faster and 30% doubles). This rewards sticking with one thing without forcing it.
-
-### Workshop tools
-
-Every skill has its own tool (rake, rod, pick, furnace, bench, pipe, press, crane) with five upgrade tiers, copper to cobalt. Each tier needs a skill level, coins and metal, and cuts that skill's action time by 6% (30% at cobalt). Tools are a coin sink and a reason to smelt every metal tier.
-
-## The lighthouse tower
-
-The tower starts with a foundation and lamp room: 100 HP, one lamp slot and one cannon slot holding a rusty swivel gun.
-
-Eight floors in all. Each floor after the first costs coins and materials, adds 60 HP and opens one slot. Higher floors need storm loot (storm shards, kraken ink, storm cores) that only defense drops, which is what links the two modes.
-
-| Module type | Slot | What it does |
+| Building | Makes | Opens with |
 |---|---|---|
-| Lamp | 1 (lamp room) | Burns lamp oil while lit. Deals beam damage to foes in range, and its **reveal** level lets cannons see foes hidden in fog. No oil, no light. |
-| Cannon | Up to 4 | Fires at the nearest visible foe in range, using one cannonball a shot. Some have splash. |
-| Gearworks | Up to 2 | Faster fire rate for all cannons, and hull repair per second. |
-| Plating | Up to 2 | Extra HP and armour. |
+| Cottages | Room for villagers | Start |
+| Harbour | Fish | Start |
+| Shore yard | Driftwood, sometimes salvage | Start |
+| Oil press | Lamp oil from fish | Start |
+| Galley kitchen | Rations from fish and wood | Start |
+| Tavern | Beds, roster room, recruits | Start |
+| Cliff quarry | Stone and copper ore | Quarry Ledge |
+| Foundry | Brass from ore | Quarry Ledge |
+| Glassworks | Glass from stone and wood | Wreck of the Marigold |
+| Infirmary | Bandages, beds | The Sunken Pier |
+| Chapel | Better beds, lifts bad quirks for a relic | The Drowned Chapel |
+| Apothecary | Calming tonics from marsh herbs | Heron Mire |
+| Workshop | Hero weapons and armour, cannons and sea wall | Old Signal Hut |
 
-Lamps and plating have six tiers, cannons seven (counting the starting rusty swivel) and gearworks five, all crafted in Engineering from parts made by the other skills. Modules are items: fitting one takes it from the bank, taking it out puts it back, so nothing is ever lost.
+Anything in stores can be sold to the trader for coins (tap it on the Town screen).
 
-## Defending the coast
+## Heroes
 
-Defending is an action like any skill, so it runs while you're away.
+Six classes, two lines. Front line takes most hits.
 
-- Five zones, each with a common and a rarer foe: Gull Rocks, Wreckers' Cove, The Fogbank, Kraken Shelf, Tempest Eye. Holding wave 10 in a zone opens the next.
-- A wave has `4 + floor(wave / 2)` foes. Foe HP grows ×1.1 a wave and damage ×1.05 a wave, so every zone eventually walls you until the tower improves.
-- Foes walk in from the sea and hit the tower when they reach it. Armour cuts each hit, but at least 20% always gets through (the same rule applies to your shots against armoured foes).
-- **Fog:** some foes have a fog level; cannons can't target them unless the lit lamp's reveal is at least that high. The Fogbank is the first zone that needs a real lamp, which pushes players into Glassblowing and Oilworks.
-- Each held wave pays `zone coins × wave` and rolls the zone's loot table. Loot amounts multiply by `1 + floor(wave / 10)`.
-- If the tower falls, it drops back 5 waves and carries on, so a long absence never ends in a wipe. Starting a zone again resumes 2 waves below your best.
-- Running out of cannonballs or oil weakens the tower but doesn't stop the run, so supplies matter without being a hard fail.
+| Class | Line | Perk | Opens with |
+|---|---|---|---|
+| Harpooner | Front | Takes the first hit | Start |
+| Lamplighter | Back | Party burns 30% less oil | Start |
+| Chaplain | Back | Party strain gains 20% lower | Start |
+| Tinker-gunner | Back | Highest attack | Start |
+| Diver | Front | 25% more loot in coves and wrecks | Black Water Narrows |
+| Warden | Front | Others take 15% less damage | The Tidal Crypt |
 
-## Coins and the economy
+- **Levels** go to 40. Attack and health grow 9% a level, compounding. Experience comes per room survived and grows with danger; each level needs 30% more.
+- **Gear** is shared by every hero: weapon and armour tiers made at the Workshop (8 tiers each, each workshop level allows one more).
+- **Roster** holds 4 plus 2 per tavern level. The tavern offers 2 or more recruits every 3 hours.
+- **Quirks** (up to 4 each) come from runs: a hero who ends a run badly strained may pick up a bad one, a hero on a clean clear may pick up a good one. Many apply only to some tile types (Fears deep water, At home in caves), which makes party choice matter.
 
-Coins come from selling items (each has a value) and from defense. They are spent on tools and floors. Selling is always available, so a player who's stuck can convert surplus into progress.
+## Strain
+
+A 0 to 100 meter per hero. Fights, traps and darkness raise it; finds and camps lower it.
+
+- Steady under 50, Uneasy 50 to 74, Shaken at 75 and up. Shaken heroes don't go out and can't stand the walls.
+- At 100 during a run, a hero stops fighting. If half the party is down, or anyone passes the turn-back line (Uneasy 60 or Near shaken 90, a setting), the party turns back with what it has.
+- At home strain falls 10 an hour. In a bed: tavern and infirmary 3 times as fast, chapel 5 times. The most strained heroes get the beds first.
+
+## Expeditions
+
+A run is rolled in full when the party sets out (seeded), so it plays the same whether you watch or not, and the room log is revealed as time passes.
+
+- **Rooms:** the first is usually a fight; the last is a fight, or the guardian on a beacon tile. In between: fights (48%), traps (15%), finds (20%) and camps (17%).
+- **Fights:** the party's attack against the foe's health, round by round. Foe health is 12 × 1.5^(danger − 1); damage 3.2 × 1.42^(danger − 1). Longer fights mean more strain.
+- **Light:** each room burns 1 oil (0.7 with a lamplighter). Out of oil the party fights in the dark: 20% less attack, 60% more strain.
+- **Supplies:** rations at a camp take 15 strain off everyone; bandages patch anyone under 40% health after a fight; tonics take 30 strain off anyone at 70 or more. Unused supplies come home.
+- **Time:** each room takes 60 × 1.38^(danger − 1) seconds: about 3 minutes for a first tile, 45 minutes for danger 7, and several hours for the deepest tiles.
+- **Odds:** the planner runs the same roll 40 times and shows the share that cleared and the expected strain.
+- **Loot:** each tile type has its own loot table; amounts grow 35% per danger level. Danger 5 and up can drop fog essence. A first clear pays a bonus.
+
+## The chart
+
+A 5 by 8 grid with the lighthouse at the bottom middle. 39 tiles from danger 1 to 13.
+
+- A tile is in view if its row is within the lamp's reach, or it is within 2 tiles of a lit beacon. Deeper rows show as fog.
+- A tile can be explored if it is in view and next to a cleared tile or the lighthouse.
+- Three guardian tiles (The Drowned Chapel, The Tidal Crypt, The Great Rib) light a beacon when first cleared. Each beacon opens the tiles around it, lets one more party go out at once, and weakens storms by 8%. The Heart of the Fog is the last tile.
+- **The lamp** has 7 levels (reach 1 to 7), paid in coins, wood, oil, brass, glass, essence and relics.
+
+## Storm nights
+
+Storms start once The Drowned Chapel is cleared: the first 4 hours later, then every 36 hours, with a 6 hour warning on the Map.
+
+- Waves of foes walk at the sea wall: 6 waves for the first storm, one more each storm after (to 20). Foes get tougher with the deepest danger cleared and with each storm, and weaker with each beacon.
+- The tower fires on its own: harbour cannons, the lamp, and every hero at home who isn't shaken (they gain a little strain for it). The sea wall soaks what gets through.
+- Held: fog essence, salvage and coins. Broken: the same loot for the waves held, 10% of fish, wood and stone, and one working building at half speed for 2 hours. Nothing worse.
+- Offline, the storm plays out when you return, in one go.
+
+## Pacing
+
+Measured with `scripts/playtest.cjs`, a bot that checks in every 1 or 2 game hours, keeps parties busy, and builds and upgrades greedily:
+
+| Checking in every 2 hours | Reached |
+|---|---|
+| First beacon | about 12 hours |
+| 20 tiles | about 2 days |
+| Second beacon | about 2 days |
+| 30 tiles | about 3 days |
+| Third beacon | about 10 days |
+| Deepest 4 tiles | past two weeks |
+
+A real player checking in a few times a day will be slower. Known gaps for later balance passes: coins, oil and glass pile up late with few sinks, and essence is the late bottleneck.
 
 ## Offline progress
 
-When the game is opened again, the time away (up to 12 hours) is simulated with the same rules as live play, then a "While you were away" summary lists xp, levels, coins, waves and item changes. A crafting action stops when its inputs run out, and the summary says so. 12 hours covers a night's sleep; longer absences are capped so check-ins stay worthwhile.
-
-## Look and feel
-
-- Melvor-like menus: a bottom nav (Skills, Bank, Tower, Defend, Town), lists of actions with costs as item icons, and a slim action bar showing what's running.
-- A small pixel scene on top (184 × 100, scaled up crisp): the lighthouse on the cliff, the town with lit windows, chimney smoke while crafting, rain, lightning, the lamp beam, and foes coming in from the sea during a defense.
-- Item icons are 8 × 8 pixel shapes drawn in each item's colour, so new items need no art files.
-- Dark storm palette with lamp gold and brass accents; Pixelify Sans for headings.
+Up to 24 hours count. The town, recovery and storms are stepped a minute at a time; runs are already rolled. The welcome back sheet lists what changed and collects every party in one tap.
 
 ## Roadmap
 
 Ideas that fit the pillars, roughly in order. None are promised.
 
-- More skills that plug into the web (for example a farming or ropework skill feeding Oilworks and Engineering).
-- More zones past Tempest Eye, and boss waves every 10th wave.
-- A second lamp-room upgrade path, or lamp modes (wide beam vs. focused beam).
-- Achievements and a completion log (items found, modules built, zones held).
-- Export and import of saves as a file, and a reminder to back up.
-- Optional sound, off by default.
+- More sinks for late coins and supplies (lamp polish, town decorations with small bonuses, longer expeditions that use more supplies).
+- Hero bonds: pairs who go out together often gain small bonuses.
+- Night watch roster: choose who stands the walls.
+- More tiles past the Heart of the Fog, and rare events on cleared tiles.
+- Sound, off by default.
 
 ## Decision log
 
@@ -124,3 +146,4 @@ Ideas that fit the pillars, roughly in order. None are promised.
 | 2026-12-14 | Hosted on Cloudflare Workers like Andrew's other projects; GitHub Pages kept as a fallback. |
 | 2026-12-14 | Pivot to Fog Charts + storm nights: timed party expeditions into a fogged coast map with gentle strain and quirks, beacons that reclaim land for good, skills become town jobs, the tower defense becomes periodic storm nights. The new version starts with a fresh save. Pitch: [Brasswick pivot doc](https://claude.ai/artifact/9r7kDFwmeTqGA9VPmDbmz4). |
 | 2026-12-14 | Look: Brass and soot, darker and livelier (near-black, brass trim, one light, ambient motion). Rules in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). |
+| 2026-12-14 | First Fog Charts build: 39-tile chart, 13 buildings, 6 hero classes, 15 quirks, 3 beacons, storm nights, keeper's log. Balanced with a bot that plays two game weeks (see Pacing). |
