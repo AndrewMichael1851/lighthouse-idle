@@ -54,6 +54,13 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 
 The UI re-renders once a second when something changed or a timer is on screen, and otherwise only updates timers in place (`data-end` attributes).
 
+Live pieces that change between renders update in place, so taps aren't lost to a re-render:
+
+- `live()` (once a second) refreshes `RT = rates()`, timers (`data-end`), store amounts and rates (`data-res`) and saving-up bars (`data-cost`). When a cost becomes payable or a Next up timer runs out it sets `dirty`, so the next second re-renders.
+- `cycles()` (every frame, Town screen only) moves building cycle bars (`data-cyc`) and the next-villager bar (`data-pop`), and floats up gains that `produce()` queued in `POPS`.
+- `rates()` gives the change a minute from town work as the stores stand: a building short of an input runs only as fast as that input comes in. `saving(cost)` uses it to say how far along a cost is and when town work will cover it.
+- `nextUp()` builds the Next up strip (`#next`): the three soonest of parties back, a log entry to claim, the storm, idle villagers or the next villager, and new recruits.
+
 ## Town
 
 `produce(ms)` adds `ms × workers` to each building's progress, works out how many recipe cycles that buys, caps it by the inputs in stores, then pays inputs and adds outputs in one go. Bonus outputs (salvage, ore) are rolled per cycle. Villagers arrive every 3 minutes up to the cottage cap.

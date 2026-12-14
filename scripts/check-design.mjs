@@ -44,8 +44,8 @@ for (const { name, css: raw } of sources) {
     if (/(^|[\s,(])\d*\.?\d+m?s\b/.test(m[2])) bad(`${name}: raw duration in "${m[1]}: ${m[2].trim()}"; use a --dur- token`)
   }
   for (const m of css.matchAll(/var\((--[\w-]+)/g)) {
-    // --v, --bar-c and --origin are per-element inputs to components, set inline.
-    if (['--v', '--bar-c', '--origin'].includes(m[1])) continue
+    // --v, --bar-c, --origin and --i (a row's place in a staggered list) are per-element inputs to components, set inline.
+    if (['--v', '--bar-c', '--origin', '--i'].includes(m[1])) continue
     if (!tokens.has(m[1])) bad(`${name}: uses ${m[1]}, which tokens.css doesn't define`)
   }
 }

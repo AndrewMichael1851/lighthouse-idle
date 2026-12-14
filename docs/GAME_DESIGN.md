@@ -121,7 +121,7 @@ A real player checking in a few times a day will be slower. Known gaps for later
 
 ## Offline progress
 
-Up to 24 hours count. The town, recovery and storms are stepped a minute at a time; runs are already rolled. The welcome back sheet lists what changed and collects every party in one tap.
+Up to 24 hours count. The town, recovery and storms are stepped a minute at a time; runs are already rolled. The welcome back sheet is a ledger, revealed row by row: parties home, storms, then every store that changed. One tap collects every party.
 
 ## Roadmap
 
