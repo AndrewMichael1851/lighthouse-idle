@@ -122,3 +122,5 @@ Ideas that fit the pillars, roughly in order. None are promised.
 | 2026-12-13 | Melvor-like menus plus a small animated flat pixel scene; no 3D. |
 | 2026-12-13 | Installable offline PWA, playable on iPhone. |
 | 2026-12-14 | Hosted on Cloudflare Workers like Andrew's other projects; GitHub Pages kept as a fallback. |
+| 2026-12-14 | Pivot to Fog Charts + storm nights: timed party expeditions into a fogged coast map with gentle strain and quirks, beacons that reclaim land for good, skills become town jobs, the tower defense becomes periodic storm nights. The new version starts with a fresh save. Pitch: [Brasswick pivot doc](https://claude.ai/artifact/9r7kDFwmeTqGA9VPmDbmz4). |
+| 2026-12-14 | Look: Brass and soot, darker and livelier (near-black, brass trim, one light, ambient motion). Rules in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). |

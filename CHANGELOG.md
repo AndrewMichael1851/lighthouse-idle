@@ -4,6 +4,8 @@ What changed in each release, newest first. Add a line under **Unreleased** in t
 
 ## Unreleased
 
+- Design system "Brass and soot" for the new look: rules in `docs/DESIGN_SYSTEM.md`, tokens in `site/css/tokens.css`, shared components in `site/css/components.css`, and a live style guide at `/styleguide.html`. Service worker cache `brasswick-v3`.
+- `scripts/check-design.mjs` (in `npm run build` and CI) fails on raw colours, fonts or durations, unknown tokens, unprefixed components, missing reduced motion, and text under 4.5:1 contrast.
 - Docs: a full README, game design, architecture and operations guides, contributing rules and agent notes.
 - `npm run build` and a new GitHub Actions check now validate the game content (`scripts/check-content.mjs`).
 - Browser security headers and a Content-Security-Policy on Cloudflare (`site/_headers`).
