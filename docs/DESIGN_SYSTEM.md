@@ -124,6 +124,7 @@ All live in `components.css`, are shown in the style guide, and start with `bw-`
 | Next up | `.bw-next`, `.bw-next-item` + `.good` / `.bad` | The strip under the scene: the next three things to happen, each a button to its screen |
 | Ledger | `.bw-ledger` | Icon, name, amount rows; the welcome back report |
 | Label, tag, chip | `.bw-label`, `.bw-tag`, `.bw-chip` + `.good` / `.bad` | Labels, short states (SHAKEN), quirks |
+| Trinket rank | `.bw-chip` + `.bw-rank-1` / `.bw-rank-2` / `.bw-rank-3` | Trinket names: common plain, rare in brass, storied in lamp light with a soft glow |
 | Portrait | `.bw-portrait` | Hero faces |
 | Hero row | `.bw-hero` (+ `.bw-panel`) | Roster and party lists |
 | Log | `.bw-log` | Expedition and night reports |

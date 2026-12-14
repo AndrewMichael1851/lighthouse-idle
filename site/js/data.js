@@ -185,6 +185,33 @@ const DEFENSES = {
 const STORM = { start:'drowned_chapel', first:4 * 3600, every:36 * 3600, warn:6 * 3600 };
 
 // The keeper's log: a short chain of goals that teaches the game. Each pays out when done.
+// Trinkets: found in the fog, two per hero, swapped freely in town. Most carry a catch.
+// Effects use the quirk keys (atk, hp, strain, oil, loot, xp, guard = damage taken; party, where).
+// rank: 1 common, 2 rare (danger 3+), 3 storied (only from a guardian: boss names the tile). val: coins when sold.
+// Append new trinkets at the end; never rename an id.
+const TRINKETS = {
+  tarred_gloves: { name:'Tarred gloves',        rank:1, val:40,  atk:0.08, text:'Sticky, warm and never let go of a haft.' },
+  cork_charm:    { name:'Cork charm',           rank:1, val:40,  hp:0.10, text:'Floats. So, the saying goes, will you.' },
+  tide_table:    { name:'Tide table',           rank:1, val:40,  strain:-0.15, where:['cove','wreck','shore'], text:'Knowing when the water turns takes the dread out of it.' },
+  spare_wick:    { name:'Spare wick',           rank:1, val:40,  oil:-0.10, party:true, text:'Trimmed short, burns long.' },
+  prayer_knot:   { name:'Prayer knot',          rank:1, val:40,  strain:-0.08, text:'Tied by someone who wanted them home.' },
+  salt_tin:      { name:'Salt tin',             rank:1, val:40,  loot:0.10, text:'Keeps what they find from spoiling on the way back.' },
+  whetstone:     { name:'Whetstone',            rank:1, val:45,  atk:0.15, strain:0.05, text:'The scrape of it sets everyone’s teeth on edge.' },
+  miners_candle: { name:'Miner’s candle',       rank:1, val:45,  atk:0.20, where:['cave','cliff'], text:'A stub of light for close, low places.' },
+  gull_cap:      { name:'Gull-feather cap',     rank:2, val:150, xp:0.30, hp:-0.05, text:'Looks foolish. Learns fast.' },
+  drowned_compass:{ name:'Drowned compass',     rank:2, val:150, loot:0.25, strain:0.08, text:'Points at treasure, and at things best left alone.' },
+  brass_knuckles:{ name:'Brass knuckles',       rank:2, val:150, atk:0.25, hp:-0.08, text:'All reach and no guard.' },
+  oilskin_hood:  { name:'Oilskin hood',         rank:2, val:150, guard:-0.12, text:'Sheds rain, spray and the worst of a blow.' },
+  reed_flute:    { name:'Reed flute',           rank:2, val:150, strain:-0.10, party:true, atk:-0.05, text:'Hard to fight and play at once. Worth it.' },
+  marsh_lantern: { name:'Marsh lantern',        rank:2, val:150, strain:-0.25, where:['marsh','chapel'], text:'A green flame that keeps the whispers off.' },
+  chapel_bell:   { name:'Cracked chapel bell',  rank:3, val:500, boss:'drowned_chapel', strain:-0.12, party:true, loot:-0.05, text:'It still rings, a little flat. The fog draws back from it.' },
+  warden_key:    { name:'Drowned warden’s key', rank:3, val:500, boss:'tidal_crypt', guard:-0.20, hp:0.15, text:'Opens nothing now. Holds the line anyway.' },
+  rib_splinter:  { name:'Splinter of the Rib',  rank:3, val:500, boss:'great_rib', atk:0.35, strain:0.05, text:'Bone-white and sharp as the day it was grown.' },
+  fog_shard:     { name:'Shard of the fog',     rank:3, val:900, boss:'fog_heart', atk:0.20, hp:0.20, strain:-0.10, xp:0.20, text:'Cold, grey and quiet. It hums when the lamp is lit.' },
+};
+// Chance a cleared run brings one home: base + per danger level, up to max. A guardian's own trinket comes the first time.
+const TRINKET_DROP = { base:0.12, perD:0.02, max:0.35, bossAgain:0.25 };
+
 const GOALS = [
   { id:'fishers',   text:'Put two villagers to work at the harbour',   reward:{ coins:40 } },
   { id:'first_run', text:'Send a party into the fog',                  reward:{ oil:10, ration:6 } },
