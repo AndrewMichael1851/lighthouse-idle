@@ -27,11 +27,11 @@ const resIc = id => icon(RES[id].icon, 'bw-icon res');
 const BM = Object.fromEntries(BUILDINGS.map(b => [b.id, b]));
 const TM = Object.fromEntries(TILES.map(t => [t.id, t]));
 const TAT = {}; for (const t of TILES) TAT[t.x + ',' + t.y] = t;
-const MAX_LV = 40, MAX_OFF = 24 * 3600e3, RETREAT = { early:60, late:90 };
+const MAX_LV = 40, MAX_OFF = 24 * 3600e3;
 const xpNeed = lv => Math.floor(50 * 1.3 ** (lv - 1));
 const roomTime = d => Math.round(60 * 1.38 ** (d - 1)) * 1000;
-const foeHp = d => 12 * 1.5 ** (d - 1);
-const foeDmg = d => 3.2 * 1.42 ** (d - 1);
+const foeHp = d => RUN_RISK.foeHp * RUN_RISK.hpGrow ** (d - 1);
+const foeDmg = d => RUN_RISK.foeDmg * RUN_RISK.dmgGrow ** (d - 1);
 
 // ---------- state ----------
 const KEY = 'brasswick-save-v2';
@@ -47,7 +47,7 @@ function fresh() {
     gear:{ weapon:0, armour:0 }, lamp:0, cleared:{}, beacons:{}, runs:[], runId:1,
     recruits:[], recruitAt:0, def:{ cannons:0, walls:0 },
     storm:{ next:0, count:0, held:0, sim:null, last:null }, damaged:{},
-    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null };
+    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady' };
 }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -227,8 +227,10 @@ const runOn = id => S.runs.find(r => r.tile === id && !r.done);
 
 // ---------- expeditions ----------
 // The whole run is rolled when the party sets out, so it plays the same whether you watch or not.
-function simRun(tile, ids, sup, retreatAt, seed) {
-  const r = rng(seed), T = TYPES[tile.type], d = tile.d;
+function simRun(tile, ids, sup, order, seed) {
+  const r = rng(seed), T = TYPES[tile.type], d = tile.d, O = ORDERS[order] || ORDERS.steady;
+  // the tide: this run's foes are a little stronger or weaker than usual
+  const z = clamp(Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()), -2.2, 2.2), tide = Math.exp(RUN_RISK.sigma * z);
   const hs = ids.map(id => { const h = heroById(id); return { id, h, hp:maxHp(h) * h.hp, max:maxHp(h), strain:h.strain, down:false, xp:0 }; });
   const roles = hs.map(x => x.h.cls);
   const strainMult = 1 - (roles.includes('chaplain') ? 0.2 : 0) + partyMod(hs.map(x => x.h), 'strain', tile.type);
@@ -238,8 +240,8 @@ function simRun(tile, ids, sup, retreatAt, seed) {
   const lootMult = 1 + 0.35 * (d - 1);
   let oil = sup.oil, rations = sup.ration, bands = sup.bandage, tonics = sup.tonic || 0, used = { oil:0, ration:0, bandage:0, tonic:0 };
   const up = hs.filter(x => !x.down);
-  const addStrain = (x, n) => { x.strain = clamp(x.strain + n * Math.max(0.2, strainMult + qMod(x.h, 'strain', tile.type)), 0, 100); if (x.strain >= 100 && !x.down) { x.down = true; return true; } return false; };
-  const roll = (k, n) => { const m = n * (k === 'relic' || k === 'essence' ? 1 : lootMult) * (0.7 + r() * 0.6); let v = m >= 1 ? Math.round(m) : (r() < m ? 1 : 0); if (v > 0) loot[k] = (loot[k] || 0) + v; };
+  const addStrain = (x, n) => { x.strain = clamp(x.strain + n * RUN_RISK.strain * O.strain * Math.max(0.2, strainMult + qMod(x.h, 'strain', tile.type)), 0, 100); if (x.strain >= 100 && !x.down) { x.down = true; return true; } return false; };
+  const roll = (k, n) => { const m = n * O.loot * (k === 'relic' || k === 'essence' ? 1 : lootMult) * (0.7 + r() * 0.6); let v = m >= 1 ? Math.round(m) : (r() < m ? 1 : 0); if (v > 0) loot[k] = (loot[k] || 0) + v; };
   const findMult = 1 + projFx('loot') + hs.reduce((s, x) => s + qMod(x.h, 'loot', tile.type), 0) + (roles.includes('diver') && ['cove', 'wreck'].includes(tile.type) ? 0.25 : 0);
   const kinds = [];
   for (let i = 0; i < tile.rooms; i++) {
@@ -255,10 +257,12 @@ function simRun(tile, ids, sup, retreatAt, seed) {
     let dark = false;
     if (oil >= oilUse) { oil -= oilUse; used.oil += oilUse; } else { dark = true; }
     const darkM = dark ? 1.6 : 1;
+    for (const x of hs) if (!x.down) addStrain(x, RUN_RISK.walk * darkM);
     if (dark && room === 0) lines.push(['bad', 'There was no oil to spare. The party went in dark.']);
     if (k === 'fight' || k === 'boss') {
-      let ehp = foeHp(d) * (k === 'boss' ? 4 : 0.8 + r() * 0.5), rounds = 0, edmg = foeDmg(d) * (k === 'boss' ? 1.5 : 1);
-      while (ehp > 0 && rounds < 10) {
+      let ehp = foeHp(d) * tide * (k === 'boss' ? RUN_RISK.bossHp : 0.8 + r() * 0.5), rounds = 0, edmg = foeDmg(d) * tide * (k === 'boss' ? 1.5 : 1);
+      const most = k === 'boss' ? RUN_RISK.bossRounds : RUN_RISK.rounds;
+      while (ehp > 0 && rounds < most) {
         rounds++;
         const fighters = hs.filter(x => !x.down);
         if (!fighters.length) break;
@@ -281,7 +285,7 @@ function simRun(tile, ids, sup, retreatAt, seed) {
     } else if (k === 'trap') {
       const x = pick(r, live);
       if (r() < 0.3) lines.push(['', `${x.h.name.split(' ')[0]} spotted a rotten floor in time.`]);
-      else { x.hp -= foeDmg(d) * 1.4; if (x.hp <= 0) { x.hp = 0; x.down = true; } addStrain(x, 8 * darkM); lines.push(['bad', `${x.h.name.split(' ')[0]} ${pick(r, ['fell through rotten boards', 'was caught by a snapping line', 'breathed something foul'])}. Strain +8.`]); }
+      else { x.hp -= foeDmg(d) * tide * 1.4; if (x.hp <= 0) { x.hp = 0; x.down = true; } addStrain(x, 8 * darkM); lines.push(['bad', `${x.h.name.split(' ')[0]} ${pick(r, ['fell through rotten boards', 'was caught by a snapping line', 'breathed something foul'])}.`]); }
     } else if (k === 'find') {
       for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 1.5 * findMult);
       for (const x of live) x.strain = Math.max(0, x.strain - 3);
@@ -290,25 +294,29 @@ function simRun(tile, ids, sup, retreatAt, seed) {
       if (rations >= live.length) { rations -= live.length; used.ration += live.length; for (const x of live) { x.strain = Math.max(0, x.strain - 15); x.hp = Math.min(x.max, x.hp + x.max * 0.25); } lines.push(['good', 'Made camp and ate. Strain −15.']); }
       else { for (const x of live) x.strain = Math.max(0, x.strain - 5); lines.push(['', 'Made a cold camp with nothing to eat. Strain −5.']); }
     }
-    for (const x of hs) if (!x.down) x.xp += 6 * d;
+    for (const x of hs) if (!x.down) x.xp += 6 * d * O.xp;
     if (tonics > 0) for (const x of hs) if (!x.down && x.strain >= 70 && tonics > 0) { tonics--; used.tonic++; x.strain -= 30; lines.push(['', `${x.h.name.split(' ')[0]} took a calming tonic.`]); }
     // the room's loot for the room type
     if (k !== 'find') for (const [lk, n] of Object.entries(T.loot)) if (lk !== 'coins') roll(lk, n * 0.5 * findMult);
     events.push({ at:(room + 1) * rt, room:room + 1, lines, strain:Object.fromEntries(hs.map(x => [x.id, Math.round(x.strain)])) });
     if (!ok) break;
     const downs = hs.filter(x => x.down).length;
-    if (room < kinds.length - 1 && (downs >= Math.ceil(hs.length / 2) || hs.some(x => !x.down && x.strain >= retreatAt))) {
+    const turn = O.downs === 'one' ? 1 : O.downs === 'half' ? Math.ceil(hs.length / 2) : Math.max(1, hs.length - 1);
+    if (room < kinds.length - 1 && (downs >= turn || hs.some(x => !x.down && x.strain >= O.retreat))) {
       ok = false; events[events.length - 1].lines.push(['bad', 'The party turned back.']); room++; break;
     }
   }
   const done = ok && room >= kinds.length;
+  if (events[0] && tide >= 1.25) events[0].lines.unshift(['bad', 'The fog was thick, and what lived in it was hungry.']);
+  else if (events[0] && tide <= 0.8) events[0].lines.unshift(['good', 'A quiet tide. The fog lay thin.']);
+  if (!done && O.drop && events.length) { for (const k in loot) loot[k] = Math.floor(loot[k] * (1 - O.drop)); events[events.length - 1].lines.push(['bad', 'They pressed on too far and left half their haul in the fog.']); }
   const back = done ? events.length * rt : events.length * rt + Math.round(rt * 0.5);
   // quirks
   const quirks = {};
   for (const x of hs) {
     const own = x.h.quirks;
     if (own.length >= 4) continue;
-    if (x.strain >= 70 && r() < 0.35) {
+    if (x.strain >= 80 && r() < 0.3) {
       const opts = Object.keys(QUIRKS).filter(q => !QUIRKS[q].good && !own.includes(q) && (!QUIRKS[q].where || QUIRKS[q].where.includes(tile.type)));
       if (opts.length) quirks[x.id] = pick(r, opts);
     } else if (done && r() < 0.18) {
@@ -334,17 +342,20 @@ function rollTrinket(tile, r) {
   return pool[pool.length - 1];
 }
 const chestAdd = (id, n = 1) => { S.chest[id] = (S.chest[id] || 0) + n; if (S.chest[id] <= 0) delete S.chest[id]; };
-function odds(tile, ids, sup, retreatAt) {
-  let win = 0, strain = 0; const n = 40;
-  for (let i = 0; i < n; i++) { const o = simRun(tile, ids, sup, retreatAt, 1000 + i * 7919); if (o.done) win++; strain += Object.values(o.heroes).reduce((s, h) => s + h.strain, 0) / ids.length; }
+// Odds as shown: never 100%, since the tide can always turn.
+const pct = w => `${Math.min(99, Math.round(w * 100))}%`;
+function odds(tile, ids, sup, order) {
+  let win = 0, strain = 0; const n = 60;
+  for (let i = 0; i < n; i++) { const o = simRun(tile, ids, sup, order, 1000 + i * 7919); if (o.done) win++; strain += Object.values(o.heroes).reduce((s, h) => s + h.strain, 0) / ids.length; }
   return { win:win / n, strain:strain / n };
 }
-function sendRun(tileId, ids, sup) {
+function sendRun(tileId, ids, sup, order = S.order) {
   const tile = TM[tileId];
   if (!ids.length || activeRuns().length >= maxParties() || runOn(tileId)) return;
   for (const k in sup) if (have(k) < sup[k]) return toast(`Not enough ${RES[k].name.toLowerCase()}`);
   const seed = (now() ^ (S.runId * 2654435761)) >>> 0;
-  const o = simRun(tile, ids, sup, RETREAT[S.retreat], seed);
+  if (ORDERS[order]) S.order = order;
+  const o = simRun(tile, ids, sup, S.order, seed);
   for (const k in sup) add(k, -sup[k]);
   // unused supplies come home
   const back = {}; for (const k in sup) back[k] = Math.max(0, sup[k] - (o.used[k] || 0));
@@ -745,7 +756,7 @@ function pLamp() {
         ${lv < d.max ? `<div class="row between">${costHtml(c)}<button class="bw-btn" data-def="${k}" ${canPay(c) ? '' : 'disabled'}>Upgrade</button></div>${saveUp(c)}` : ''}</div>`;
     }).join('');
   } else html += `<p class="small dim">Build the Workshop to add cannons and a sea wall.</p>`;
-  html += heading('Settings') + `<div class="bw-panel"><div class="row between"><span class="small">Turn back when a hero reaches</span><span class="seg"><button class="bw-btn${S.retreat === 'early' ? ' primary' : ''}" data-retreat="early">Uneasy</button><button class="bw-btn${S.retreat === 'late' ? ' primary' : ''}" data-retreat="late">Near shaken</button></span></div>
+  html += heading('Settings') + `<div class="bw-panel">
     <p class="small dim">Progress saves on this phone. Copy the save code to keep a backup or move it to another device.</p>
     <div class="row wrap"><button class="bw-btn" data-copy>Copy save code</button><button class="bw-btn" data-import>Load save code</button><button class="bw-btn danger" data-reset>Start over</button></div>
     <textarea id="imp" rows="2" placeholder="Paste a save code here" aria-label="Save code"></textarea>
@@ -788,9 +799,10 @@ function planSheet(s) {
       <p class="small dim">${esc(RES[k].use)} <span class="${k === 'oil' && s.sup.oil < need ? 'bad' : 'warnc'}">${esc(hint[k])}</span></p></div>`).join('')}
     <p class="small dim">Whatever they don't use comes home.</p></div>`;
   if (sel.length) {
-    const o = odds(t, s.sel, s.sup, RETREAT[S.retreat]);
+    const ord = ORDERS[s.order] ? s.order : 'steady', all = Object.fromEntries(Object.keys(ORDERS).map(k => [k, odds(t, s.sel, s.sup, k)])), o = all[ord];
+    h += heading('Orders') + `<div class="orders">${Object.entries(ORDERS).map(([k, x]) => `<button class="bw-btn${k === ord ? ' primary' : ''}" data-order="${k}" aria-pressed="${k === ord}">${esc(x.name)} <small>${pct(all[k].win)}</small></button>`).join('')}</div><p class="small dim">${esc(ORDERS[ord].text)}</p>`;
     const word = o.win >= 0.85 ? ['goodc', 'Very likely to clear it'] : o.win >= 0.6 ? ['', 'Likely to clear it'] : o.win >= 0.3 ? ['warnc', 'Risky'] : ['bad', 'Very risky'];
-    h += `<div class="bw-panel odds"><div class="row between"><b class="${word[0]}">${word[1]}</b><span class="bw-stat">${Math.round(o.win * 100)}%</span></div><p class="small dim">Expected strain when they get back: about ${Math.round(o.strain)}. If it goes badly they turn back with what they found.</p></div>`;
+    h += `<div class="bw-panel odds"><div class="row between"><b class="${word[0]}">${word[1]}</b><span class="bw-stat">${pct(o.win)}</span></div><p class="small dim">Expected strain when they get back: about ${Math.round(o.strain)}. The tide changes from run to run, so even a sure thing can go wrong. ${ORDERS[ord].drop ? 'If the party breaks it leaves half its haul behind.' : 'If it goes badly they turn back with what they found.'}</p></div>`;
   }
   h += `<button class="bw-btn primary wide" data-send ${sel.length && s.sel.length <= 4 ? '' : 'disabled'}>Send the party</button>`;
   return h;
@@ -1007,12 +1019,12 @@ document.addEventListener('click', e => {
   else if (d.plan) {
     const fresh = S.heroes.filter(h => ready(h)).sort((a, b) => a.strain - b.strain || b.lv - a.lv).slice(0, 4).map(h => h.id);
     const t = TM[d.plan];
-    openSheet({ k:'plan', id:d.plan, sel:fresh, sup:{ oil:Math.min(have('oil'), Math.ceil(t.rooms * (1 + OIL_DEPTH * (t.d - 1)))), ration:Math.min(have('ration'), fresh.length * (t.rooms > 4 ? 1 : 0)), bandage:Math.min(have('bandage'), t.rooms > 3 ? 2 : 0), tonic:Math.min(have('tonic'), t.d >= 5 ? 2 : 0) } });
+    openSheet({ k:'plan', id:d.plan, sel:fresh, order:S.order, sup:{ oil:Math.min(have('oil'), Math.ceil(t.rooms * (1 + OIL_DEPTH * (t.d - 1)))), ration:Math.min(have('ration'), fresh.length * (t.rooms > 4 ? 1 : 0)), bandage:Math.min(have('bandage'), t.rooms > 3 ? 2 : 0), tonic:Math.min(have('tonic'), t.d >= 5 ? 2 : 0) } });
     return;
   }
   else if (d.pick && s && s.k === 'plan') { const id = +d.pick; s.sel = s.sel.includes(id) ? s.sel.filter(x => x !== id) : s.sel.length < 4 ? [...s.sel, id] : s.sel; renderSheet(); return; }
   else if (d.sup && s && s.k === 'plan') { const [k, n] = d.sup.split(':'); s.sup[k] = clamp(s.sup[k] + +n, 0, Math.min(have(k), 30)); renderSheet(); return; }
-  else if ('send' in d && s && s.k === 'plan') { sendRun(s.id, s.sel, s.sup); U.sheet = null; renderSheet(); U.page = 'map'; }
+  else if ('send' in d && s && s.k === 'plan') { sendRun(s.id, s.sel, s.sup, s.order); U.sheet = null; renderSheet(); U.page = 'map'; }
   else if (d.collect) { const r = S.runs.find(x => x.id === +d.collect); const res = r && collect(r); if (res) { openSheet({ k:'report', res }); save(); } }
   else if ('collectall' in d) { flashAt(); let last = null; for (const r of S.runs.filter(x => !x.done && now() >= x.end)) last = collect(r) || last; save(); if (last) openSheet({ k:'report', res:last }); else closeSheet(); }
   else if ('claim' in d) { if (goalDone()) { const g = goal(); for (const [k, n] of Object.entries(g.reward)) add(k, n); S.goal++; toast('Logged. ' + Object.entries(g.reward).map(([k, n]) => `+${fmt(n)} ${RES[k].name.toLowerCase()}`).join(', ')); save(); } }
@@ -1038,7 +1050,7 @@ document.addEventListener('click', e => {
   else if (d.gear) { const k = d.gear, nx = GEAR[k].tiers[S.gear[k] + 1]; if (nx && canPay(nx.cost)) { pay(nx.cost); S.gear[k]++; toast(`${nx.name} ${GEAR[k].name.toLowerCase()} for every keeper`); save(); } }
   else if ('lamp' in d) { const nx = LAMP[S.lamp + 1]; if (nx && canPay(nx.cost)) { pay(nx.cost); S.lamp++; toast(`The ${nx.name.toLowerCase()} is lit. The beam reaches further.`); save(); } }
   else if (d.def) { const k = d.def, c = scaleCost(DEFENSES[k].base, DEFENSES[k].grow, S.def[k] + 1); if (canPay(c)) { pay(c); S.def[k]++; save(); } }
-  else if (d.retreat) { S.retreat = d.retreat; save(); }
+  else if (d.order && s && s.k === 'plan' && ORDERS[d.order]) { s.order = d.order; renderSheet(); return; }
   else if (d.sell) { openSheet({ k:'sell', id:d.sell }); return; }
   else if (d.sellq) { const [id, n] = d.sellq.split(':'), k = Math.min(+n, have(id)); add(id, -k); add('coins', k * RES[id].val); toast(`Sold ${fmt(k)} ${RES[id].name.toLowerCase()} for ${fmt(k * RES[id].val)} coins`); flashAt(); save(); renderSheet(); }
   else if ('copy' in d) {
@@ -1116,7 +1128,7 @@ if (!S.seen) { S.seen = true; save(); openSheet({ k:'intro' }); }
 requestAnimationFrame(frame);
 // Debug and test hooks (see CLAUDE.md): read state, roll a run, and move the clock forward.
 window.__bw = { S:() => S, sim:(id, ids, sup) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, 90, Math.random() * 1e9 | 0),
-  odds:(id, ids, sup) => odds(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, 90), skip:ms => { SKEW += ms; tick(); },
+  odds:(id, ids, sup, order) => odds(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, order || S.order), skip:ms => { SKEW += ms; tick(); },
   send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

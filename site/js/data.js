@@ -84,6 +84,20 @@ const PROJECTS = [
   { id:'keepers_fund', name:'Keepers’ fund', blurb:'Pensions, better boots and a doctor on call. It never quite runs out of uses.', unlock:'drowned_chapel', stages:60, mult:1.45, cost:{ coins:5000 }, fx:{ power:0.015 }, build:{ t:30, grow:1 } },
 ];
 
+// Expedition risk. Each run rolls a tide: foes are stronger or weaker by exp(sigma × a normal roll),
+// so the odds fall smoothly with danger instead of jumping from sure to hopeless. strain scales all strain taken.
+// foeHp/foeDmg: a danger 1 foe, times hpGrow/dmgGrow per danger level. walk: strain per room, before darkness.
+const RUN_RISK = { sigma:0.25, strain:1.5, walk:2, rounds:10, bossHp:2.6, bossRounds:14, foeHp:21, hpGrow:1.421, foeDmg:7, dmgGrow:1.309 };
+
+// Run orders, picked in the planner for each run. retreat: strain that turns the party back.
+// downs: how many knocked down before they turn back (half: half the party, last: all but one).
+// drop: share of the haul left behind when the party breaks.
+const ORDERS = {
+  cautious: { name:'Cautious', text:'Turn back at the first knock-down or when anyone grows uneasy. Strain taken is 20% lower.', retreat:55, downs:'one', strain:0.8, loot:1, xp:1, drop:0 },
+  steady:   { name:'Steady',   text:'Turn back when half the party is down or anyone is near shaken.', retreat:85, downs:'half', strain:1, loot:1, xp:1, drop:0 },
+  bold:     { name:'Bold',     text:'Press on until only one is standing. 30% more loot and 25% more experience, but strain taken is 25% higher and a broken party leaves half its haul in the fog.', retreat:101, downs:'last', strain:1.25, loot:1.3, xp:1.25, drop:0.5 },
+};
+
 // Build time for one project stage: t minutes for stage 1, times grow for each stage after.
 // One works crew builds one stage at a time. A project can set its own build.
 const PROJECT_BUILD = { t:20, grow:1.75 };

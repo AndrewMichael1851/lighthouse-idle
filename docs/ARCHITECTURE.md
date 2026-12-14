@@ -45,7 +45,8 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 | `recruits`, `recruitAt` | Tavern offers and when they refresh |
 | `storm` | `next` time, `count`, `held`, the live `sim`, the `last` report |
 | `damaged` | Building id to the time storm damage ends |
-| `goal`, `retreat`, `st` | Keeper's log position, turn-back setting, records |
+| `goal`, `st` | Keeper's log position, records. (`retreat`, the old turn-back setting, is no longer read.) |
+| `order` | The last run order used (`ORDERS` key); the planner starts on it |
 
 `fresh()` defines every field. Loading merges a save over `fresh()`, so new fields get defaults.
 
@@ -76,7 +77,7 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 
 ## Expeditions
 
-`simRun(tile, heroIds, supplies, turnBackAt, seed)` plays the whole run with a seeded random generator and returns the room log with times, loot, used supplies, new quirks, and each hero's end strain, health and experience. `sendRun` stores that on the run; the Map shows the log entries whose time has passed; `collect` applies it when the player welcomes the party home. `odds()` runs `simRun` 40 times with fixed seeds for the planner.
+`simRun(tile, heroIds, supplies, order, seed)` plays the whole run with a seeded random generator and returns the room log with times, loot, used supplies, new quirks, and each hero's end strain, health and experience. `sendRun` stores that on the run; the Map shows the log entries whose time has passed; `collect` applies it when the player welcomes the party home. `odds()` runs `simRun` 60 times with fixed seeds for the planner, once per order. The first rolls of each run pick its tide (see `RUN_RISK`).
 
 ## The chart
 
@@ -117,6 +118,6 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 |---|---|
 | `__bw.S()` | The live save state |
 | `__bw.sim(tileId, heroIds, supplies?)` | Rolls one run and returns the outcome |
-| `__bw.odds(tileId, heroIds, supplies?)` | The planner's odds |
+| `__bw.odds(tileId, heroIds, supplies?, order?)` | The planner's odds |
 | `__bw.skip(ms)` | Moves the game clock forward, as if you were away |
 | `__bw.send`, `__bw.collect`, `__bw.openTile`, `__bw.buildCost`, `__bw.recruitCost`, `__bw.render` | Engine functions for scripts |
