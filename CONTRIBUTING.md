@@ -41,19 +41,19 @@ If you add a new kind of table or rule, extend the check too.
 
 There are no resets, so a save can hold months of play. Every change must load every older save.
 
-- Keep the save key `brasswick-save-v1`.
-- Never rename or remove an id a save can hold: items, skills, actions, modules, zones. To retire something, stop making it reachable but keep the entry.
-- Add new zones, floors and tool tiers only at the end of their lists (saves store zone indexes and floor and tool counts).
+- Keep the save key `brasswick-save-v2`. (`brasswick-save-v1` belonged to the first version; the Fog Charts pivot started fresh on purpose.)
+- Never rename or remove an id a save can hold: resources, buildings, hero classes, quirks, tiles, defenses, goals. To retire something, stop making it reachable but keep the entry.
+- Append lamp levels, gear tiers and goals only at the end of their lists (saves store indexes and counts).
 - New state fields go in `fresh()` with a default; the loader merges saves over it, so old saves get the default.
-- If the shape of the save has to change, bump `v` and write a migration from the old version in the load code, rather than discarding old saves. The import in Town checks `v` too.
-- Balance changes are fine (numbers can change), but avoid anything that takes away what a player already has.
+- If the shape of the save has to change, bump `v` and write a migration in the load code rather than discarding old saves. The save code import checks `v` too.
+- Balance changes are fine, but avoid anything that takes away what a player already has.
 
 ## Style
 
-- Plain JavaScript, no framework and no bundler. Match the existing compact style in `game.js`; keep functions in their section.
+- Plain JavaScript, no framework and no bundler. Match the compact style in `game.js`; keep functions in their section.
 - Content goes in `data.js`, never hard-coded in the engine.
 - Escape any text that goes into HTML with `esc()`.
-- Colours and fonts go through the CSS variables at the top of `style.css`.
+- Look, motion and words follow [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): tokens only, `bw-` components, its tone rules. `npm run build` checks the styles.
 - Touch targets at least 44 px high; respect `env(safe-area-inset-*)`.
-- Write player-facing text in plain, friendly words. Use the game's names (keeper, tower, coast) consistently.
 - Keep it original: no names, art or content from other games.
+- After a balance change, run `scripts/playtest.cjs` and update the Pacing table in the game design doc.

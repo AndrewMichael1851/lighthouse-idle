@@ -4,6 +4,9 @@ What changed in each release, newest first. Add a line under **Unreleased** in t
 
 ## Unreleased
 
+- **Fog Charts.** The game is rebuilt as a gothic idle expedition game: a 39-tile fogged coast chart, parties of up to 4 keepers with supplies and a live room log, strain and quirks, 6 hero classes, 13 town buildings worked by villagers, 3 beacons, storm nights at the sea wall, and a 16-goal keeper's log. New save key `brasswick-save-v2` (a fresh start; the old save is left untouched). Offline progress up to 24 hours.
+- The Brass and soot look across the game: new top bar, animated SVG scene, chart, sheets and screens. Fonts Cinzel and Alegreya Sans replace Pixelify Sans. `css/style.css` is retired for `css/game.css`.
+- `scripts/check-content.mjs` checks the new tables (reachable tiles, goal checks); `scripts/playtest.cjs` is a balance bot. Service worker cache `brasswick-v4`.
 - Design system "Brass and soot" for the new look: rules in `docs/DESIGN_SYSTEM.md`, tokens in `site/css/tokens.css`, shared components in `site/css/components.css`, and a live style guide at `/styleguide.html`. Service worker cache `brasswick-v3`.
 - `scripts/check-design.mjs` (in `npm run build` and CI) fails on raw colours, fonts or durations, unknown tokens, unprefixed components, missing reduced motion, and text under 4.5:1 contrast.
 - Docs: a full README, game design, architecture and operations guides, contributing rules and agent notes.

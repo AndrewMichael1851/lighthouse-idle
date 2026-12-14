@@ -2,9 +2,9 @@
 # Adapted from AEC Showbook's public/_headers. GitHub Pages ignores it.
 #  - HTTPS only, for a year.
 #  - Other websites can't show the game inside a frame.
-#  - Scripts come only from the game itself. Fonts come from Google Fonts (Pixelify Sans), so
+#  - Scripts come only from the game itself. Fonts come from Google Fonts (Cinzel and Alegreya Sans), so
 #    fonts.googleapis.com (the stylesheet) and fonts.gstatic.com (the font files) are allowed.
-#  - Item icons are drawn on a canvas and shown as data: images.
+#  - Icons are inline SVG; data: and blob: images are still allowed.
 # If a new feature loads anything from another site, add it here or the browser will block it.
 /*
   Strict-Transport-Security: max-age=31536000

@@ -1,216 +1,199 @@
-// Brasswick Light: game data. Add items, skills, actions, modules and zones here.
-// Everything else reads from these tables, so new content needs no engine changes.
+// Brasswick Light: game data (the Fog Charts version). Add resources, buildings, heroes, quirks,
+// tiles, lamp levels, storm defenses and log goals here. The engine in game.js reads everything from
+// these tables, so new content needs no engine changes. `npm run build` checks that the tables agree.
+// Words follow the tone rules in docs/DESIGN_SYSTEM.md.
 
-// 8x8 pixel shapes for item icons. a = main colour, b = dark outline, c = highlight.
-const SHAPES = {
-  ore:   ['........','..bbb...','.baaab..','baacaab.','baaaaabb','.baaaab.','..bbbb..','........'],
-  ingot: ['........','........','..cccc..','.caaaab.','baaaaab.','bbbbbbb.','........','........'],
-  fish:  ['........','........','.bbb..b.','baacbbb.','baaaabb.','.bbb..b.','........','........'],
-  log:   ['........','.bbbbbb.','baaaaacb','bcaaaaab','baaaaacb','.bbbbbb.','........','........'],
-  leaf:  ['....b...','...bab..','..bacab.','..baab..','.bacab..','.baab...','..bb....','.b......'],
-  gem:   ['........','..bbbb..','.bccaab.','baaaaaab','.baaaab.','..baab..','...bb...','........'],
-  pile:  ['........','........','...bb...','..baab..','.bacaab.','baaaaaab','bbbbbbbb','........'],
-  scrap: ['........','.bb..bb.','baab.bab','bacbbaab','.baaacb.','.bab.bb.','..b.....','........'],
-  orb:   ['........','..bbbb..','.bccaab.','.bcaaab.','.baaaab.','.baaaab.','..bbbb..','........'],
-  blob:  ['........','...bbb..','.bbaaab.','baacaaab','baaaaab.','.baaab..','..bbb...','........'],
-  ball:  ['........','........','..bbbb..','.bcaaab.','.baaaab.','.baaaab.','..bbbb..','........'],
-  pane:  ['........','.bbbbbb.','.bccaab.','.bcaaab.','.baaaab.','.baaaab.','.bbbbbb.','........'],
-  lens:  ['........','..bbbb..','.bcccab.','bccaaaab','bcaaaaab','.baaaab.','..bbbb..','........'],
-  flask: ['...bb...','...bb...','..bccb..','.baaaab.','baacaaab','baaaaaab','.bbbbbb.','........'],
-  coil:  ['........','.bbbbbb.','.aaaaaa.','.bbbbbb.','.aaaaaa.','.bbbbbb.','.aaaaaa.','........'],
-  gear:  ['...bb...','.bbaabb.','.baccab.','bacbbcab','bacbbaab','.baaaab.','.bbaabb.','...bb...'],
-  core:  ['.bbbbbb.','baaaaaab','bacbbcab','babccbab','babccbab','bacbbcab','baaaaaab','.bbbbbb.'],
-  coin:  ['........','..bbbb..','.bccaab.','bcaccaab','bcaccaab','.baaaab.','..bbbb..','........'],
-  lamp:  ['...bb...','..bccb..','.bcaacb.','.baaaab.','.baaaab.','..bbbb..','.bbbbbb.','........'],
-  cannon:['........','........','.bbbbbbb','baaaaaac','baaaaaab','.bbbbbbb','.bb..bb.','........'],
-  hull:  ['bbbbbbbb','baacaaab','bbbbbbbb','baaacaab','bbbbbbbb','baacaaab','bbbbbbbb','........'],
+// Resources. icon = a 24-unit stroke path drawn in currentColor. kind: raw, made, supply or rare.
+const RES = {
+  coins:   { name:'Coins',        kind:'rare',   val:1,   icon:'<circle cx="12" cy="12" r="7"/><path d="M12 8v8M9.5 10h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/>' },
+  fish:    { name:'Fish',         kind:'raw',    val:2,   icon:'<path d="M3 12c3-5 9-6 14 0-5 6-11 5-14 0z"/><path d="M17 12l4-3v6z"/><circle cx="8" cy="11" r=".6"/>' },
+  wood:    { name:'Driftwood',    kind:'raw',    val:2,   icon:'<path d="M4 15l13-7 3 3-13 7z"/><path d="M7 13l2 3M11 11l2 3"/>' },
+  stone:   { name:'Stone',        kind:'raw',    val:3,   icon:'<path d="M4 17l3-8 6-3 6 5-2 7H6z"/><path d="M9 10l3 4 5-1"/>' },
+  ore:     { name:'Copper ore',   kind:'raw',    val:5,   icon:'<path d="M5 17l2-9 7-3 5 6-3 7z"/><path d="M9 10h2v2H9zM13 12h2v2h-2z"/>' },
+  herb:    { name:'Marsh herb',   kind:'raw',    val:6,   icon:'<path d="M12 20V9"/><path d="M12 13c-4 0-6-3-6-6 4 0 6 2 6 6zM12 11c0-4 2-6 6-6 0 4-2 6-6 6z"/>' },
+  salvage: { name:'Salvage',      kind:'raw',    val:8,   icon:'<path d="M4 18l4-10h8l4 10z"/><path d="M8 8l2-3h4l2 3M10 13h4"/>' },
+  brass:   { name:'Brass ingot',  kind:'made',   val:20,  icon:'<path d="M3 16l3-6h12l3 6z"/><path d="M6 10l2-3h8l2 3"/>' },
+  glass:   { name:'Glass pane',   kind:'made',   val:16,  icon:'<rect x="5" y="4" width="14" height="16"/><path d="M8 8l3-3M8 13l7-7"/>' },
+  oil:     { name:'Lamp oil',     kind:'supply', val:6,   icon:'<path d="M12 4c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z"/>' },
+  ration:  { name:'Rations',      kind:'supply', val:8,   icon:'<rect x="4" y="8" width="16" height="11" rx="1"/><path d="M4 12h16M9 8V5h6v3"/>' },
+  bandage: { name:'Bandages',     kind:'supply', val:10,  icon:'<rect x="4" y="9" width="16" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="M11 11h2v2h-2z"/>' },
+  tonic:   { name:'Calming tonic',kind:'supply', val:18,  icon:'<path d="M10 3h4M11 3v4l-4 7a4 4 0 0 0 4 6h2a4 4 0 0 0 4-6l-4-7V3"/><path d="M8 14h8"/>' },
+  essence: { name:'Fog essence',  kind:'rare',   val:40,  icon:'<path d="M5 14c0-3 3-4 5-3 0-3 4-5 6-2 3 0 4 3 3 5"/><path d="M4 18h16M7 21h10"/>' },
+  relic:   { name:'Relic',        kind:'rare',   val:120, icon:'<path d="M12 3l3 5 5 1-4 4 1 6-5-3-5 3 1-6-4-4 5-1z"/>' },
 };
 
-const ITEMS = {};
-function it(id, name, val, shape, col) { ITEMS[id] = { id, name, val, shape, col }; }
-// Beachcombing
-it('sand','Sand',1,'pile','#d8c48a'); it('driftwood','Driftwood',2,'log','#8a6a48');
-it('kelp','Kelp',3,'leaf','#3f8a55'); it('seaglass','Sea glass',6,'gem','#7fd6c8');
-it('brass_scrap','Brass scrap',10,'scrap','#c9a040'); it('ambergris','Ambergris',30,'blob','#b9a27a');
-it('storm_pearl','Storm pearl',60,'orb','#cfe3ff'); it('ironwood','Ironwood timber',45,'log','#5a463c');
-it('abyss_amber','Abyssal amber',120,'gem','#e08a2a');
-// Fishing
-it('sprat','Sprat',2,'fish','#9fb6c8'); it('mackerel','Mackerel',6,'fish','#4f8fb0');
-it('eel','Conger eel',12,'fish','#7a8a4a'); it('cod','Cod',20,'fish','#b0a080');
-it('lanternfish','Lanternfish',35,'fish','#5ac8ff'); it('swordfish','Swordfish',60,'fish','#7090c0');
-it('lev_eel','Leviathan eel',130,'fish','#5a6fb0');
-// Mining
-it('stone','Stone',1,'ore','#8a8f99'); it('copper_ore','Copper ore',3,'ore','#c4703a');
-it('tin_ore','Tin ore',3,'ore','#b8c0c8'); it('coal','Coal',5,'ore','#45454f');
-it('iron_ore','Iron ore',9,'ore','#9a6050'); it('quartz','Quartz',16,'gem','#e8e8f4');
-it('silver_ore','Silver ore',22,'ore','#d0d8e0'); it('cobalt_ore','Cobalt ore',40,'ore','#3a5ad0');
-it('storm_crystal','Storm crystal',90,'gem','#9a6aff');
-// Smelting
-it('copper_ingot','Copper ingot',8,'ingot','#d9824a'); it('bronze_ingot','Bronze ingot',16,'ingot','#c08a40');
-it('iron_ingot','Iron ingot',28,'ingot','#9aa0a8'); it('steel_ingot','Steel ingot',55,'ingot','#c8d0d8');
-it('silver_ingot','Silver ingot',65,'ingot','#eef2f6'); it('cobalt_ingot','Cobalt ingot',120,'ingot','#4a6aff');
-it('stormsteel','Stormsteel ingot',300,'ingot','#a07aff'); it('cannonball','Cannonball',1,'ball','#5a5a66');
-// Glassblowing
-it('glass_pane','Glass pane',6,'pane','#a8e0f0'); it('lens','Lens',25,'lens','#bff0ff');
-it('chimney','Lamp chimney',35,'flask','#d8f4ff'); it('prism','Prism',70,'gem','#ffffff');
-it('mirror','Silvered mirror',110,'pane','#e0e8f0'); it('fresnel','Fresnel lens',400,'lens','#ffe8a0');
-it('storm_lens','Storm lens',1200,'lens','#c0a0ff');
-// Oilworks
-it('lamp_oil','Lamp oil',4,'flask','#e8c050'); it('tar','Tar',6,'flask','#3a3028');
-it('glow_essence','Glow essence',60,'flask','#60f0ff'); it('lubricant','Ambergris lubricant',70,'flask','#d0b070');
-it('abyss_fuel','Abyss fuel',350,'flask','#8040ff');
-// Tinkering
-it('copper_wire','Copper wire',6,'coil','#d9824a'); it('bronze_gear','Bronze gear',40,'gear','#c08a40');
-it('spring','Spring',30,'coil','#aab0bb'); it('brass_fitting','Brass fitting',35,'scrap','#e0b040');
-it('iron_gear','Iron gear',70,'gear','#9aa0a8'); it('steel_gear','Steel gear',140,'gear','#c8d0d8');
-it('clock_core','Clockwork core',500,'core','#e0b050'); it('cobalt_mech','Cobalt mechanism',1200,'core','#4a6aff');
-it('storm_engine','Storm engine',4000,'core','#a07aff');
-// Defense loot (only from defending the coast)
-it('storm_shard','Storm shard',25,'gem','#7ab8ff'); it('kraken_ink','Kraken ink',80,'flask','#6a3a90');
-it('storm_core','Storm core',400,'orb','#b080ff'); it('coins','Coins',1,'coin','#f0c040');
-
-// Tower modules. type: lamp | cannon | gear | hull
-const MODULES = {
-  rusty_swivel:   { type:'cannon', name:'Rusty swivel gun', dmg:5,   int:1.0, range:55 },
-  oil_lantern:    { type:'lamp', name:'Oil lantern',     dps:2,   range:35, reveal:1, oil:6 },
-  brass_lamp:     { type:'lamp', name:'Brass lamp',      dps:5,   range:40, reveal:2, oil:8 },
-  prism_lamp:     { type:'lamp', name:'Prism lamp',      dps:12,  range:45, reveal:3, oil:10 },
-  mirror_beacon:  { type:'lamp', name:'Mirror beacon',   dps:28,  range:50, reveal:4, oil:12 },
-  fresnel_beacon: { type:'lamp', name:'Fresnel beacon',  dps:60,  range:55, reveal:5, oil:14 },
-  storm_beacon:   { type:'lamp', name:'Storm beacon',    dps:130, range:62, reveal:6, oil:16 },
-  bronze_swivel:  { type:'cannon', name:'Bronze swivel',      dmg:9,   int:1.4, range:60 },
-  iron_carronade: { type:'cannon', name:'Iron carronade',     dmg:24,  int:1.6, range:62 },
-  steel_longgun:  { type:'cannon', name:'Steel long gun',     dmg:55,  int:1.8, range:80 },
-  repeater:       { type:'cannon', name:'Clockwork repeater', dmg:48,  int:0.8, range:70 },
-  cobalt_mortar:  { type:'cannon', name:'Cobalt mortar',      dmg:190, int:2.4, range:85, splash:12 },
-  storm_cannon:   { type:'cannon', name:'Storm cannon',       dmg:480, int:1.4, range:90 },
-  bronze_gearbox: { type:'gear', name:'Bronze gearbox',  rate:0.10, regen:0 },
-  iron_governor:  { type:'gear', name:'Iron governor',   rate:0.20, regen:1 },
-  steel_regulator:{ type:'gear', name:'Steel regulator', rate:0.32, regen:3 },
-  clock_heart:    { type:'gear', name:'Clockwork heart', rate:0.46, regen:7 },
-  storm_dynamo:   { type:'gear', name:'Storm dynamo',    rate:0.65, regen:15 },
-  stone_footing:  { type:'hull', name:'Stone footing',   hp:40,   armor:0 },
-  tarred_planks:  { type:'hull', name:'Tarred planking', hp:100,  armor:1 },
-  iron_plating:   { type:'hull', name:'Iron plating',    hp:220,  armor:3 },
-  steel_plating:  { type:'hull', name:'Steel plating',   hp:450,  armor:7 },
-  cobalt_bulwark: { type:'hull', name:'Cobalt bulwark',  hp:900,  armor:15 },
-  storm_hull:     { type:'hull', name:'Stormsteel hull', hp:1800, armor:30 },
-};
-const MOD_COL = { lamp:'#ffd86b', cannon:'#8a8f99', gear:'#c08a40', hull:'#7a6a5a' };
-for (const [id, m] of Object.entries(MODULES)) {
-  const tier = Object.values(MODULES).filter(x => x.type === m.type).indexOf(m);
-  ITEMS[id] = { id, name: m.name, val: Math.round(30 * Math.pow(3.2, tier)), shape: m.type, col: MOD_COL[m.type], mod: true };
-}
-
-// Skills. Gathering actions need no inputs. a(id, name, level, seconds, xp, inputs, outputs)
-function a(id, name, lv, t, xp, inp, out) { return { id, name, lv, t, xp, inp: inp || {}, out: out || { [id]: 1 } }; }
-const SKILLS = [
-  { id:'beach', name:'Beachcombing', noun:'rake', col:'#d8c48a', icon:'pile', blurb:'Search the storm-tossed shore for anything the sea gives up.', acts:[
-    a('sand','Sand',1,2.5,4), a('driftwood','Driftwood',1,3,5), a('kelp','Kelp',5,3.5,8),
-    a('seaglass','Sea glass',12,4,14), a('brass_scrap','Brass scrap',20,5,22), a('ambergris','Ambergris',35,7,45),
-    a('storm_pearl','Storm pearl',50,9,80), a('ironwood','Ironwood timber',65,8,100), a('abyss_amber','Abyssal amber',80,12,180) ]},
-  { id:'fish', name:'Fishing', noun:'rod', col:'#4f8fb0', icon:'fish', blurb:'Cast from the harbour wall and the old pier.', acts:[
-    a('sprat','Sprat',1,3,6), a('mackerel','Mackerel',10,4,14), a('eel','Conger eel',22,5,28), a('cod','Cod',35,6,45),
-    a('lanternfish','Lanternfish',48,7,70), a('swordfish','Swordfish',62,9,110), a('lev_eel','Leviathan eel',78,12,180) ]},
-  { id:'mine', name:'Mining', noun:'pick', col:'#9a6050', icon:'ore', blurb:'Dig into the cliffs beneath the lighthouse.', acts:[
-    a('stone','Stone',1,3,5), a('copper_ore','Copper ore',1,3.5,7), a('tin_ore','Tin ore',5,3.5,9), a('coal','Coal',15,4.5,16),
-    a('iron_ore','Iron ore',25,5,26), a('quartz','Quartz',35,6,38), a('silver_ore','Silver ore',45,7,55),
-    a('cobalt_ore','Cobalt ore',60,9,85), a('storm_crystal','Storm crystal',75,11,140) ]},
-  { id:'smelt', name:'Smelting', noun:'furnace', col:'#d9824a', icon:'ingot', blurb:'Melt ore into metal at the harbour foundry.', acts:[
-    a('stone_shot','Stone shot',1,2.5,4,{stone:2},{cannonball:3}), a('copper_ingot','Copper ingot',1,3,8,{copper_ore:1}), a('bronze_ingot','Bronze ingot',8,3.5,14,{copper_ore:1,tin_ore:1}),
-    a('bronze_shot','Bronze shot',10,3,12,{bronze_ingot:1},{cannonball:6}), a('iron_ingot','Iron ingot',20,4,25,{iron_ore:2,coal:1}),
-    a('iron_shot','Iron shot',22,3,18,{iron_ingot:1},{cannonball:14}), a('steel_ingot','Steel ingot',35,5,40,{iron_ingot:1,coal:2}),
-    a('silver_ingot','Silver ingot',45,5,55,{silver_ore:2,coal:1}), a('cobalt_ingot','Cobalt ingot',60,6,80,{cobalt_ore:2,coal:2}),
-    a('stormsteel','Stormsteel ingot',75,8,130,{steel_ingot:1,storm_crystal:1,coal:2}) ]},
-  { id:'tinker', name:'Tinkering', noun:'bench', col:'#c08a40', icon:'gear', blurb:'Cut, wind and file metal into clockwork parts.', acts:[
-    a('copper_wire','Copper wire',1,3,8,{copper_ingot:1},{copper_wire:2}), a('bronze_gear','Bronze gear',6,4,14,{bronze_ingot:2}),
-    a('spring','Spring',14,4,20,{iron_ingot:1,copper_wire:1},{spring:2}), a('brass_fitting','Brass fitting',18,4,24,{brass_scrap:2,copper_wire:1}),
-    a('iron_gear','Iron gear',24,5,30,{iron_ingot:2,tar:1}), a('steel_gear','Steel gear',38,6,46,{steel_ingot:2,lubricant:1}),
-    a('clock_core','Clockwork core',50,8,70,{steel_gear:2,spring:3,silver_ingot:1}),
-    a('cobalt_mech','Cobalt mechanism',64,10,100,{cobalt_ingot:2,clock_core:1,lubricant:1}),
-    a('storm_engine','Storm engine',80,14,160,{stormsteel:2,cobalt_mech:1,abyss_fuel:1}) ]},
-  { id:'glass', name:'Glassblowing', noun:'pipe', col:'#a8e0f0', icon:'lens', blurb:'Blow panes, lenses and prisms for the lamp room.', acts:[
-    a('glass_pane','Glass pane',1,3,8,{sand:2,driftwood:1}), a('lens','Lens',12,4,18,{glass_pane:2,seaglass:1}),
-    a('chimney','Lamp chimney',20,4.5,26,{glass_pane:3,coal:1}), a('prism','Prism',35,5,42,{quartz:1,glass_pane:2,coal:1}),
-    a('mirror','Silvered mirror',48,6,62,{silver_ingot:1,glass_pane:2}), a('fresnel','Fresnel lens',62,9,95,{prism:3,lens:2,brass_fitting:1}),
-    a('storm_lens','Storm lens',78,12,150,{storm_crystal:1,fresnel:1,storm_pearl:1}) ]},
-  { id:'oil', name:'Oilworks', noun:'press', col:'#e8c050', icon:'flask', blurb:'Render fish and kelp into fuel, tar and fine oils.', acts:[
-    a('sprat_oil','Sprat oil',1,3,6,{sprat:2},{lamp_oil:1}), a('tar','Kelp tar',6,3.5,9,{kelp:2}),
-    a('mack_oil','Mackerel oil',12,3.5,12,{mackerel:1},{lamp_oil:1}), a('eel_oil','Eel oil',24,4,22,{eel:1},{lamp_oil:2}),
-    a('cod_oil','Cod liver oil',36,4.5,34,{cod:1},{lamp_oil:3}), a('lubricant','Ambergris lubricant',38,5,48,{ambergris:1,tar:1},{lubricant:2}),
-    a('glow_essence','Glow essence',50,6,60,{lanternfish:1,lamp_oil:2}), a('sword_oil','Swordfish oil',64,6,90,{swordfish:1},{lamp_oil:6}),
-    a('abyss_fuel','Abyss fuel',80,10,150,{lev_eel:1,glow_essence:1},{abyss_fuel:2}) ]},
-  { id:'eng', name:'Engineering', noun:'crane', col:'#ffd86b', icon:'lamp', blurb:'Assemble lamps, cannons, gearworks and plating for the tower.', acts:[
-    a('oil_lantern','Oil lantern',1,6,20,{glass_pane:2,copper_wire:1,lamp_oil:2}),
-    a('stone_footing','Stone footing',3,6,20,{stone:10,driftwood:2}),
-    a('bronze_swivel','Bronze swivel',5,8,30,{bronze_ingot:3,bronze_gear:1,driftwood:1}),
-    a('bronze_gearbox','Bronze gearbox',10,8,35,{bronze_gear:3,copper_wire:2}),
-    a('tarred_planks','Tarred planking',12,8,35,{driftwood:6,tar:3}),
-    a('brass_lamp','Brass lamp',15,10,45,{lens:2,brass_fitting:1,bronze_gear:1}),
-    a('iron_carronade','Iron carronade',22,10,60,{iron_ingot:4,iron_gear:1,spring:2}),
-    a('iron_plating','Iron plating',26,10,60,{iron_ingot:5,tar:2}),
-    a('iron_governor','Iron governor',28,10,70,{iron_gear:2,spring:3}),
-    a('prism_lamp','Prism lamp',35,12,90,{prism:2,chimney:1,brass_fitting:2}),
-    a('steel_longgun','Steel long gun',40,12,110,{steel_ingot:4,steel_gear:1,tar:2}),
-    a('steel_plating','Steel plating',42,12,100,{steel_ingot:5,lubricant:1}),
-    a('steel_regulator','Steel regulator',45,12,120,{steel_gear:2,lubricant:2,spring:2}),
-    a('mirror_beacon','Mirror beacon',50,14,150,{mirror:2,clock_core:1,glow_essence:1}),
-    a('repeater','Clockwork repeater',55,14,170,{steel_gear:3,clock_core:1,silver_ingot:2}),
-    a('clock_heart','Clockwork heart',60,16,200,{clock_core:2,steel_gear:2}),
-    a('cobalt_bulwark','Cobalt bulwark',62,16,180,{cobalt_ingot:5,ironwood:2}),
-    a('fresnel_beacon','Fresnel beacon',65,18,240,{fresnel:1,cobalt_mech:1,glow_essence:2}),
-    a('cobalt_mortar','Cobalt mortar',70,18,260,{cobalt_ingot:4,cobalt_mech:1,lubricant:2}),
-    a('storm_dynamo','Storm dynamo',80,20,350,{storm_engine:1,cobalt_mech:2}),
-    a('storm_hull','Stormsteel hull',80,20,320,{stormsteel:4,abyss_amber:2}),
-    a('storm_beacon','Storm beacon',82,22,400,{storm_lens:1,storm_engine:1,abyss_fuel:2}),
-    a('storm_cannon','Storm cannon',85,22,420,{stormsteel:3,storm_engine:1,storm_pearl:1}) ]},
+// Town buildings. Workers each run `make` once every `t` seconds (faster at higher levels).
+// unlock: a tile id that must be cleared first (null = open from the start). cost(level) is the price
+// of upgrading TO that level; base costs grow by `grow` each level.
+const BUILDINGS = [
+  { id:'cottages', name:'Cottages', blurb:'Homes for the villagers who work the town. More homes, more hands.', unlock:null, max:15,
+    base:{ coins:40, wood:20, stone:0 }, grow:1.55, houses:2 },
+  { id:'harbour', name:'Harbour', blurb:'Fishers cast nets from the harbour wall.', unlock:null, max:15, slots:2,
+    base:{ coins:30, wood:15 }, grow:1.5, make:{ out:{ fish:1 }, in:{}, t:12 } },
+  { id:'shore', name:'Shore yard', blurb:'Beachcombers drag the tideline for wood and whatever the sea gives up.', unlock:null, max:15, slots:2,
+    base:{ coins:30, fish:20 }, grow:1.5, make:{ out:{ wood:1 }, in:{}, t:14, bonus:['salvage', 0.04] } },
+  { id:'press', name:'Oil press', blurb:'Renders fish into lamp oil for the lanterns.', unlock:null, max:15, slots:1,
+    base:{ coins:50, wood:30 }, grow:1.55, make:{ out:{ oil:1 }, in:{ fish:2 }, t:20 } },
+  { id:'kitchen', name:'Galley kitchen', blurb:'Packs salted fish and hardtack into rations.', unlock:null, max:15, slots:1,
+    base:{ coins:50, wood:30 }, grow:1.55, make:{ out:{ ration:1 }, in:{ fish:2, wood:1 }, t:24 } },
+  { id:'tavern', name:'Tavern', blurb:'Warm beds speed recovery. New keepers come here looking for work.', unlock:null, max:10,
+    base:{ coins:120, wood:60, fish:40 }, grow:1.8, beds:1 },
+  { id:'quarry', name:'Cliff quarry', blurb:'Miners cut stone and copper from the cliffs.', unlock:'quarry_ledge', max:15, slots:2,
+    base:{ coins:80, wood:40 }, grow:1.55, make:{ out:{ stone:1 }, in:{}, t:16, bonus:['ore', 0.35] } },
+  { id:'foundry', name:'Foundry', blurb:'Smelts copper and scrap zinc into brass.', unlock:'quarry_ledge', max:15, slots:2,
+    base:{ coins:150, stone:60, wood:40 }, grow:1.6, make:{ out:{ brass:1 }, in:{ ore:2 }, t:30 } },
+  { id:'glassworks', name:'Glassworks', blurb:'Blows panes for the lamp room.', unlock:'marigold', max:15, slots:1,
+    base:{ coins:150, stone:60, wood:60 }, grow:1.6, make:{ out:{ glass:1 }, in:{ stone:3, wood:2 }, t:40 } },
+  { id:'infirmary', name:'Infirmary', blurb:'Rolls bandages and keeps the wounded comfortable.', unlock:'sunken_pier', max:15, slots:1,
+    base:{ coins:100, wood:50, fish:40 }, grow:1.55, make:{ out:{ bandage:1 }, in:{ salvage:1, fish:1 }, t:30 }, beds:1 },
+  { id:'chapel', name:'Chapel', blurb:'Quiet pews for the strained. The sister can lift a bad habit for a relic.', unlock:'drowned_chapel', max:10,
+    base:{ coins:300, stone:120, glass:10 }, grow:1.8, beds:2, cure:true },
+  { id:'apothecary', name:'Apothecary', blurb:'Brews calming tonics from marsh herbs.', unlock:'heron_mire', max:15, slots:1,
+    base:{ coins:250, stone:80, glass:10 }, grow:1.6, make:{ out:{ tonic:1 }, in:{ herb:2, fish:1 }, t:45 } },
+  { id:'workshop', name:'Workshop', blurb:'Forges keepers’ weapons and armour, and parts for the tower.', unlock:'signal_hut', max:12,
+    base:{ coins:150, wood:80, stone:40 }, grow:1.7 },
 ];
 
-// Tool upgrades, shared by every skill: each tier cuts action time by 6%.
-const TOOL_TIERS = [
-  { metal:'Copper', lv:5,  coins:60,     cost:{copper_ingot:10} },
-  { metal:'Bronze', lv:20, coins:800,    cost:{bronze_ingot:20, bronze_gear:4} },
-  { metal:'Iron',   lv:40, coins:8000,   cost:{iron_ingot:30, spring:8} },
-  { metal:'Steel',  lv:60, coins:60000,  cost:{steel_ingot:30, steel_gear:6} },
-  { metal:'Cobalt', lv:80, coins:400000, cost:{cobalt_ingot:30, clock_core:4} },
-];
-
-// Lighthouse floors. Each adds 60 HP and opens the slot named.
-const FLOORS = [
-  { name:'Foundation and lamp room', slot:null, coins:0, cost:{} },
-  { name:'Storeroom', slot:'hull',  coins:100,    cost:{stone:60, driftwood:30} },
-  { name:'Gun deck',  slot:'cannon',coins:600,    cost:{stone:40, bronze_ingot:20, storm_shard:5} },
-  { name:'Gear loft', slot:'gear',  coins:2500,   cost:{stone:60, iron_ingot:20, storm_shard:15} },
-  { name:'Upper battery', slot:'cannon', coins:9000, cost:{stone:80, steel_ingot:25, storm_shard:30} },
-  { name:'Armoured gallery', slot:'hull', coins:30000, cost:{stone:100, silver_ingot:20, kraken_ink:10} },
-  { name:'Clock chamber', slot:'gear', coins:90000, cost:{stone:120, cobalt_ingot:20, kraken_ink:25} },
-  { name:'Storm crown', slot:'cannon', coins:250000, cost:{stone:150, stormsteel:15, storm_core:10} },
-];
-
-// Enemies. fog: needs a lamp with at least this reveal to be seen by cannons.
-const ENEMIES = {
-  wisp:    { name:'Spray wisp',      hp:10,   spd:8,  dmg:2,   armor:0,  fog:0, col:'#cfefff' },
-  crab:    { name:'Shore crab',      hp:22,   spd:5,  dmg:4,   armor:1,  fog:0, col:'#d0503a' },
-  wcrab:   { name:'Wreck crab',      hp:70,   spd:5,  dmg:10,  armor:4,  fog:0, col:'#8a5a3a' },
-  sailor:  { name:'Drowned sailor',  hp:50,   spd:7,  dmg:8,   armor:1,  fog:0, col:'#6a9a8a' },
-  wraith:  { name:'Fog wraith',      hp:140,  spd:9,  dmg:18,  armor:2,  fog:2, col:'#dde6ee' },
-  mist_eel:{ name:'Mist eel',        hp:100,  spd:12, dmg:14,  armor:0,  fog:2, col:'#8ab0a0' },
-  tentacle:{ name:'Kraken tentacle', hp:600,  spd:3,  dmg:45,  armor:12, fog:0, col:'#9a4ab0' },
-  ink:     { name:'Ink spawn',       hp:200,  spd:10, dmg:25,  armor:3,  fog:3, col:'#3a2050' },
-  storm_el:{ name:'Storm elemental', hp:1600, spd:6,  dmg:90,  armor:20, fog:4, col:'#a0c8ff' },
-  ghost:   { name:'Ghost ship',      hp:4000, spd:3,  dmg:160, armor:30, fog:5, col:'#c8d8e0' },
+// Hero classes. Front line takes the hits, back line deals them. perk is applied by the engine.
+const CLASSES = {
+  harpooner:  { name:'Harpooner',     line:'front', hp:60, atk:7, portrait:'harpoon', perk:'Takes the first hit in each fight.', blurb:'Steady on slick rocks, never far from the water.' },
+  lamplighter:{ name:'Lamplighter',   line:'back',  hp:40, atk:4, portrait:'lamp',    perk:'The party burns 30% less oil.', blurb:'Keeps the lantern lit when the dark leans in.' },
+  chaplain:   { name:'Chaplain',      line:'back',  hp:42, atk:4, portrait:'hood',    perk:'Party strain gains are 20% lower.', blurb:'Calm words and a steady hand on the shoulder.' },
+  gunner:     { name:'Tinker-gunner', line:'back',  hp:38, atk:9, portrait:'goggle',  perk:'Hits hardest of all.', blurb:'Built the gun herself. Mostly trusts it.' },
+  diver:      { name:'Diver',         line:'front', hp:55, atk:6, portrait:'diver',   perk:'Finds 25% more loot in coves and wrecks.', blurb:'Has been under the black water and came back up.', unlock:'black_water' },
+  warden:     { name:'Warden',        line:'front', hp:75, atk:5, portrait:'warden',  perk:'Heroes beside them take 15% less damage.', blurb:'An old wall guard who still walks the rounds.', unlock:'tidal_crypt' },
 };
 
-// Coastal zones. Clear wave 10 to open the next one. loot: [item, chance, amount]
-const ZONES = [
-  { id:'gull', name:'Gull Rocks', blurb:'Spray and shore crabs. A rusty gun will do.', foes:['wisp','crab'], coin:3,
-    loot:[['driftwood',.6,4],['copper_ore',.5,3],['brass_scrap',.3,1],['storm_shard',.15,1]] },
-  { id:'cove', name:"Wreckers' Cove", blurb:'Armoured crabs crawl from the wrecks.', foes:['wcrab','sailor'], coin:10,
-    loot:[['brass_scrap',.6,2],['iron_ore',.5,4],['seaglass',.4,2],['ambergris',.1,1],['storm_shard',.35,1]] },
-  { id:'fog', name:'The Fogbank', blurb:'You cannot shoot what your lamp cannot show.', foes:['wraith','mist_eel'], coin:30,
-    loot:[['quartz',.5,2],['glow_essence',.2,1],['storm_pearl',.1,1],['storm_shard',.6,2]] },
-  { id:'kraken', name:'Kraken Shelf', blurb:'Heavy tentacles and ink that swallows light.', foes:['tentacle','ink'], coin:90,
-    loot:[['kraken_ink',.45,1],['cobalt_ore',.5,3],['abyss_amber',.1,1],['storm_shard',.6,3]] },
-  { id:'tempest', name:'Tempest Eye', blurb:'Storm elementals and the ships that never came home.', foes:['storm_el','ghost'], coin:280,
-    loot:[['storm_crystal',.5,2],['storm_core',.3,1],['kraken_ink',.4,2],['storm_shard',.7,4]] },
+const FIRST_NAMES = ['Mara','Odo','Hale','Tam','Wren','Bess','Corin','Ada','Jory','Nell','Silas','Ivo','Rook','Petra','Ansel','Tilda','Moll','Esk','Garret','Fen','Ida','Linus','Orla','Saul','Vesna','Bram','Cass','Dov','Elsie','Finch'];
+const LAST_NAMES = ['Venn','Pike','Hale','Rook','Tarrow','Quill','Marsh','Coble','Gannet','Holt','Brine','Skerry','Lowe','Fathom','Weir','Sallow','Kettle','Dunmore','Cray','Shoal','Ashby','Keel','Morrow','Penhallow','Tull'];
+
+// Quirks. good or bad. Effects: atk, hp, strain (taken), loot, oil, xp (all multipliers as +/- fractions),
+// where: limit the effect to tile types.
+const QUIRKS = {
+  steady_hands:  { name:'Steady hands',      good:true,  atk:0.10 },
+  shanties:      { name:'Hums sea shanties', good:true,  strain:-0.08, party:true },
+  night_eyes:    { name:'Sees in the dark',  good:true,  oil:-0.15, party:true },
+  iron_gut:      { name:'Iron gut',          good:true,  hp:0.15 },
+  sharp_eyed:    { name:'Sharp-eyed',        good:true,  loot:0.15 },
+  quick_study:   { name:'Quick study',       good:true,  xp:0.25 },
+  sea_legs:      { name:'Sea legs',          good:true,  strain:-0.25, where:['cove','wreck'] },
+  cave_rat:      { name:'At home in caves',  good:true,  atk:0.20, where:['cave'] },
+  fears_water:   { name:'Fears deep water',  good:false, strain:0.30, where:['cove','wreck'] },
+  hates_dark:    { name:'Hates the dark',    good:false, strain:0.30, where:['cave','chapel'] },
+  shaky:         { name:'Shaky aim',         good:false, atk:-0.12 },
+  gloomy:        { name:'Gloomy',            good:false, strain:0.10, party:true },
+  light_fingers: { name:'Light fingers',     good:false, loot:-0.10 },
+  bad_knee:      { name:'Bad knee',          good:false, hp:-0.12 },
+  marsh_fever:   { name:'Marsh fever',       good:false, strain:0.30, where:['marsh'] },
+};
+
+// Tile types: what the rooms look like and what they give.
+const TYPES = {
+  cove:   { name:'Cove',   loot:{ fish:6, wood:3, salvage:0.6 }, icon:'<path d="M3 16c3-3 6 2 9 0s6-3 9 0"/><path d="M3 20c3-3 6 2 9 0s6-3 9 0M6 12l3-7 3 7"/>' },
+  shore:  { name:'Shore',  loot:{ wood:6, salvage:1 },            icon:'<path d="M3 18h18M5 18c2-5 5-7 9-7"/><path d="M15 7l1 4M18 9l-2 2"/>' },
+  wreck:  { name:'Wreck',  loot:{ salvage:2.5, wood:4, coins:8 }, icon:'<path d="M3 15l4 4h10l4-4z"/><path d="M12 15V4l6 7h-6"/>' },
+  cave:   { name:'Cave',   loot:{ ore:3, stone:4, coins:6 },      icon:'<path d="M3 20c0-9 4-15 9-15s9 6 9 15z"/><path d="M9 20c0-4 1-7 3-7s3 3 3 7"/>' },
+  cliff:  { name:'Cliff',  loot:{ stone:6, ore:2 },               icon:'<path d="M3 20l5-14 4 6 3-3 6 11z"/>' },
+  marsh:  { name:'Marsh',  loot:{ herb:2.5, fish:3 },             icon:'<path d="M4 19h16M7 19v-7M7 12c-2 0-3-2-3-4M12 19V9M12 9c2 0 3-2 3-4M17 19v-6"/>' },
+  ruin:   { name:'Ruin',   loot:{ stone:4, coins:12, relic:0.05 },icon:'<path d="M4 20V9l3-2v13M10 20V6h4v14M17 20v-9l3 2v7M3 20h18"/>' },
+  chapel: { name:'Chapel', loot:{ coins:14, relic:0.08, glass:0.3 },icon:'<path d="M12 3v4M10 5h4M6 20v-9l6-4 6 4v9M10 20v-4a2 2 0 0 1 4 0v4"/>' },
+};
+
+// The coast. x 0 to 4 left to right, y 0 (by the lighthouse) to 7 (deep in the fog).
+// d = danger, rooms = rooms in a run, unlock = what clearing it opens (shown before you go).
+// boss tiles end with a guardian; clearing one lets you light a beacon there.
+const LIGHTHOUSE = { x:2, y:0 };
+const TILES = [
+  { id:'gull_steps',     name:'The Gull Steps',        x:0, y:0, type:'cliff',  d:1,  rooms:3 },
+  { id:'tidewrack',      name:'Tidewrack Beach',       x:1, y:0, type:'shore',  d:1,  rooms:3 },
+  { id:'harbour_rocks',  name:'Harbour Rocks',         x:3, y:0, type:'cove',   d:1,  rooms:3 },
+  { id:'saltmarsh_edge', name:'Saltmarsh Edge',        x:4, y:0, type:'marsh',  d:2,  rooms:4 },
+  { id:'smugglers_cut',  name:'Smugglers’ Cut',   x:0, y:1, type:'cave',   d:2,  rooms:4 },
+  { id:'sunken_pier',    name:'The Sunken Pier',       x:1, y:1, type:'wreck',  d:2,  rooms:4, unlock:'Infirmary' },
+  { id:'signal_hut',     name:'Old Signal Hut',        x:2, y:1, type:'ruin',   d:2,  rooms:4, unlock:'Workshop' },
+  { id:'kelp_shallows',  name:'Kelp Shallows',         x:3, y:1, type:'cove',   d:2,  rooms:4 },
+  { id:'reed_maze',      name:'The Reed Maze',         x:4, y:1, type:'marsh',  d:3,  rooms:5 },
+  { id:'quarry_ledge',   name:'Quarry Ledge',          x:0, y:2, type:'cliff',  d:3,  rooms:5, unlock:'Cliff quarry and Foundry' },
+  { id:'drowned_chapel', name:'The Drowned Chapel',    x:1, y:2, type:'chapel', d:4,  rooms:6, boss:'The Bell-Ringer', unlock:'Chapel, a second party' },
+  { id:'marigold',       name:'Wreck of the Marigold', x:2, y:2, type:'wreck',  d:3,  rooms:5, unlock:'Glassworks' },
+  { id:'gannet_rock',    name:'Gannet Rock',           x:3, y:2, type:'cliff',  d:3,  rooms:5 },
+  { id:'heron_mire',     name:'Heron Mire',            x:4, y:2, type:'marsh',  d:4,  rooms:5, unlock:'Apothecary' },
+  { id:'echo_caves',     name:'The Echo Caves',        x:0, y:3, type:'cave',   d:5,  rooms:6 },
+  { id:'lantern_graves', name:'Lantern Graves',        x:1, y:3, type:'ruin',   d:5,  rooms:6 },
+  { id:'black_water',    name:'Black Water Narrows',   x:2, y:3, type:'cove',   d:5,  rooms:6, unlock:'Divers at the tavern' },
+  { id:'hollow_mill',    name:'The Hollow Mill',       x:3, y:3, type:'ruin',   d:5,  rooms:6 },
+  { id:'sinking_fen',    name:'Sinking Fen',           x:4, y:3, type:'marsh',  d:6,  rooms:6 },
+  { id:'iron_seams',     name:'Iron Seams',            x:0, y:4, type:'cave',   d:6,  rooms:7 },
+  { id:'bell_wreck',     name:'The Bell Wreck',        x:1, y:4, type:'wreck',  d:6,  rooms:7 },
+  { id:'tidal_crypt',    name:'The Tidal Crypt',       x:2, y:4, type:'chapel', d:7,  rooms:8, boss:'The Drowned Warden', unlock:'Wardens at the tavern, a third party' },
+  { id:'saltworks',      name:'The Old Saltworks',     x:3, y:4, type:'ruin',   d:6,  rooms:7 },
+  { id:'weeping_fen',    name:'Weeping Fen',           x:4, y:4, type:'marsh',  d:7,  rooms:7 },
+  { id:'gull_cathedral', name:'Gull Cathedral',        x:0, y:5, type:'chapel', d:8,  rooms:7 },
+  { id:'grey_shoals',    name:'The Grey Shoals',       x:1, y:5, type:'cove',   d:8,  rooms:7 },
+  { id:'chain_gate',     name:'The Chain Gate',        x:2, y:5, type:'ruin',   d:8,  rooms:8 },
+  { id:'still_fleet',    name:'The Still Fleet',       x:3, y:5, type:'wreck',  d:8,  rooms:8 },
+  { id:'bog_lights',     name:'Bog Lights',            x:4, y:5, type:'marsh',  d:9,  rooms:8 },
+  { id:'glass_cliffs',   name:'The Glass Cliffs',      x:0, y:6, type:'cliff',  d:9,  rooms:8 },
+  { id:'drowned_market', name:'The Drowned Market',    x:1, y:6, type:'ruin',   d:10, rooms:8 },
+  { id:'great_rib',      name:'The Great Rib',         x:2, y:6, type:'wreck',  d:10, rooms:9, boss:'The Rib Keeper', unlock:'The last beacon path' },
+  { id:'fog_orchard',    name:'The Fog Orchard',       x:3, y:6, type:'marsh',  d:10, rooms:8 },
+  { id:'storm_steps',    name:'The Storm Steps',       x:4, y:6, type:'cliff',  d:11, rooms:9 },
+  { id:'far_rocks',      name:'The Far Rocks',         x:0, y:7, type:'cove',   d:11, rooms:9 },
+  { id:'sunk_spire',     name:'The Sunk Spire',        x:1, y:7, type:'chapel', d:12, rooms:9 },
+  { id:'fog_heart',      name:'The Heart of the Fog',  x:2, y:7, type:'cave',   d:13, rooms:10, boss:'The Fog Itself', unlock:'The end of the chart' },
+  { id:'last_light',     name:'The Last Light',        x:3, y:7, type:'ruin',   d:12, rooms:9 },
+  { id:'seal_caves',     name:'Seal Caves',            x:4, y:7, type:'cave',   d:12, rooms:9 },
+];
+
+// The lighthouse lamp. reach = how many rows of the chart the beam opens (beacons open 2 rows around themselves).
+const LAMP = [
+  { name:'Oil lamp',          reach:1, cost:{} },
+  { name:'Brass burner',      reach:2, cost:{ coins:200, wood:120, oil:30 } },
+  { name:'Polished reflector',reach:3, cost:{ coins:800, brass:20, glass:10, oil:60 } },
+  { name:'First-order lens',  reach:4, cost:{ coins:2500, brass:50, glass:40, essence:10 } },
+  { name:'Clockwork rotator', reach:5, cost:{ coins:7000, brass:120, glass:80, essence:30, relic:2 } },
+  { name:'Prism array',       reach:6, cost:{ coins:18000, brass:250, glass:180, essence:70, relic:5 } },
+  { name:'Storm lantern',     reach:7, cost:{ coins:45000, brass:500, glass:400, essence:150, relic:10 } },
+];
+
+// Hero gear, made at the Workshop. Each tier adds to every hero's weapon or armour of that tier.
+const GEAR = {
+  weapon: { name:'Weapon', per:0.18, tiers:[
+    { name:'Rusty', cost:{} }, { name:'Iron-shod', cost:{ coins:60, wood:30, stone:20 } },
+    { name:'Brass', cost:{ coins:250, brass:6, wood:30 } }, { name:'Engraved', cost:{ coins:900, brass:20, relic:1 } },
+    { name:'Clockwork', cost:{ coins:3000, brass:60, essence:12 } }, { name:'Stormforged', cost:{ coins:9000, brass:140, essence:40, relic:3 } },
+    { name:'Fogglass', cost:{ coins:25000, brass:300, glass:200, essence:90, relic:6 } }, { name:'Beacon-blessed', cost:{ coins:70000, brass:600, essence:200, relic:12 } } ] },
+  armour: { name:'Armour', per:0.2, tiers:[
+    { name:'Oilskin', cost:{} }, { name:'Tarred leather', cost:{ coins:60, wood:30, fish:40 } },
+    { name:'Riveted', cost:{ coins:250, brass:6, stone:40 } }, { name:'Brass-plated', cost:{ coins:900, brass:20, glass:6 } },
+    { name:'Sealed diving', cost:{ coins:3000, brass:60, glass:30, essence:12 } }, { name:'Storm mail', cost:{ coins:9000, brass:140, essence:40, relic:3 } },
+    { name:'Fogglass mail', cost:{ coins:25000, brass:300, glass:200, essence:90, relic:6 } }, { name:'Beacon-blessed mail', cost:{ coins:70000, brass:600, essence:200, relic:12 } } ] },
+};
+
+// Storm nights. The tower's defenses, upgraded at the Lamp screen once the Workshop stands.
+const DEFENSES = {
+  cannons: { name:'Harbour cannons', blurb:'Fire on anything that comes out of the fog.', base:{ coins:200, brass:6, wood:30 }, grow:1.55, max:15, per:6 },
+  walls:   { name:'Sea wall',        blurb:'Holds back what the cannons miss.',           base:{ coins:150, stone:40, wood:60 },  grow:1.55, max:15, per:60 },
+};
+// First storm comes this long after it is switched on, then every STORM_EVERY seconds.
+const STORM = { start:'drowned_chapel', first:4 * 3600, every:36 * 3600, warn:6 * 3600 };
+
+// The keeper's log: a short chain of goals that teaches the game. Each pays out when done.
+const GOALS = [
+  { id:'fishers',   text:'Put two villagers to work at the harbour',   reward:{ coins:40 } },
+  { id:'first_run', text:'Send a party into the fog',                  reward:{ oil:10, ration:6 } },
+  { id:'collect',   text:'Welcome a party home',                       reward:{ coins:60 } },
+  { id:'press',     text:'Put a villager on the oil press',            reward:{ fish:40 } },
+  { id:'clear3',    text:'Clear 3 tiles of the chart',                 reward:{ coins:150, wood:60 } },
+  { id:'lamp2',     text:'Raise the lamp to the brass burner',         reward:{ coins:200 } },
+  { id:'hut',       text:'Clear the Old Signal Hut',                   reward:{ stone:60 } },
+  { id:'gear1',     text:'Forge iron-shod weapons at the workshop',    reward:{ coins:150 } },
+  { id:'quarry',    text:'Clear Quarry Ledge',                         reward:{ coins:200 } },
+  { id:'beacon1',   text:'Defeat the Bell-Ringer and light the Chapel beacon', reward:{ essence:5, relic:1 } },
+  { id:'storm1',    text:'Hold the town through a storm night',        reward:{ coins:500, brass:10 } },
+  { id:'clear15',   text:'Clear 15 tiles of the chart',                reward:{ essence:15 } },
+  { id:'beacon2',   text:'Defeat the Drowned Warden and light the Crypt beacon', reward:{ relic:2, essence:20 } },
+  { id:'lamp5',     text:'Fit the clockwork rotator',                  reward:{ relic:2 } },
+  { id:'beacon3',   text:'Light the beacon on the Great Rib',          reward:{ relic:4 } },
+  { id:'heart',     text:'Clear the Heart of the Fog',                 reward:{ relic:10 } },
 ];

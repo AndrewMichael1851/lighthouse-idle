@@ -84,6 +84,7 @@
   --dur-rain: 0.6s;
   --dur-bob: 3s;        /* boats, hanging signs */
   --dur-scroll: 5s;     /* expedition strip */
+  --dur-reward: 700ms;  /* one-off flourish on a reward */
   --dur-sweep: 7s;      /* lighthouse beam */
   --dur-flash: 9s;      /* lightning cycle */
   --dur-drift: 26s;     /* far fog */

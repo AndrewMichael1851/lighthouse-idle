@@ -85,6 +85,7 @@
 .bw-rain { animation: bw-rain var(--dur-rain) linear infinite; }
 .bw-flash { opacity: 0; animation: bw-flash var(--dur-flash) infinite; }
 .bw-scroll { animation: bw-scroll var(--dur-scroll) linear infinite; }
+.bw-glint { animation: bw-glint var(--dur-reward) var(--ease-ui) 1; }
 
 @keyframes bw-flicker { 0%, 100% { opacity: 1 } 12% { opacity: .7 } 15% { opacity: 1 } 48% { opacity: .85 } 52% { opacity: 1 } 77% { opacity: .6 } 79% { opacity: 1 } }
 @keyframes bw-pulse { 50% { opacity: .45 } }
@@ -95,9 +96,10 @@
 @keyframes bw-rain { from { transform: translate(0, -20px) } to { transform: translate(-8px, 20px) } }
 @keyframes bw-flash { 0%, 91%, 95%, 100% { opacity: 0 } 92% { opacity: .35 } 93% { opacity: .05 } 94% { opacity: .25 } }
 @keyframes bw-scroll { to { transform: translateX(-44px) } }
+@keyframes bw-glint { 0% { filter: brightness(1) } 30% { filter: brightness(1.6) } 100% { filter: brightness(1) } }
 
 /* Respect the phone's Reduce Motion setting: everything holds still, the game still works. */
 @media (prefers-reduced-motion: reduce) {
-  .bw-flicker, .bw-pulse, .bw-bob, .bw-step, .bw-sweep, .bw-drift, .bw-rain, .bw-flash, .bw-scroll, .bw-bar.danger > i { animation: none; }
+  .bw-flicker, .bw-pulse, .bw-bob, .bw-step, .bw-sweep, .bw-drift, .bw-rain, .bw-flash, .bw-scroll, .bw-glint, .bw-bar.danger > i { animation: none; }
   .bw-btn, .bw-bar > i { transition: none; }
 }
