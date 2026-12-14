@@ -837,9 +837,22 @@ function renderSheet() {
   el.innerHTML = `<div class="sheet bw-panel" role="dialog" aria-modal="true"><button class="x" data-close aria-label="Close">${icon('<path d="M6 6l12 12M18 6L6 18"/>')}</button>${body}</div>`;
   el.hidden = false;
 }
+// Coins: where they come from, plus quick sales of the fullest stores.
+function coinSheet() {
+  const top = Object.keys(RES).filter(k => !['coins', 'relic', 'essence'].includes(k) && RES[k].kind !== 'supply' && have(k) >= 2).sort((a, b) => have(b) * RES[b].val - have(a) * RES[a].val).slice(0, 4);
+  let h = `<h2 class="bw-title">${resIc('coins')}Coins</h2><p class="small dim">${fmt(have('coins'))} in the strongbox. No building makes coins. They come from:</p>
+    <ul class="tips"><li><b>Selling stores.</b> The trader on the quay buys anything in Stores. Tap a store on the Town screen, or sell below.</li>
+    <li><b>Expeditions.</b> Wrecks, caves, ruins and chapels bring coins home, and a first clear pays a bonus that grows with danger.</li>
+    <li><b>The keeper’s log.</b> Many entries pay coins.</li>
+    <li><b>Storm nights.</b> Holding the wall brings coins in.</li>
+    <li><b>Spare trinkets.</b> Sell them from the chest on the Party screen.</li></ul>`;
+  if (top.length) h += heading('Quick sale') + top.map(k => { const q = Math.floor(have(k) / 2);
+    return `<div class="row between"><span class="small">${resIc(k)} ${esc(RES[k].name)} <span class="dim">(${fmt(have(k))}, ${RES[k].val} each)</span></span><button class="bw-btn" data-sellq="${k}:${q}">Sell half +${fmt(q * RES[k].val)}</button></div>`; }).join('');
+  return h;
+}
 function sellSheet(id) {
   const n = have(id), v = RES[id].val;
-  if (id === 'coins') return `<h2 class="bw-title">${resIc(id)}Coins</h2><p>${fmt(n)} in the strongbox.</p>`;
+  if (id === 'coins') return coinSheet();
   return `<h2 class="bw-title">${resIc(id)}${esc(RES[id].name)}</h2><p class="small dim">${fmt(n)} in stores. The trader on the quay pays ${v} each.</p>
     <div class="row wrap">${[10, 100].filter(k => k <= n).map(k => `<button class="bw-btn" data-sellq="${id}:${k}">Sell ${k}</button>`).join('')}${n ? `<button class="bw-btn" data-sellq="${id}:${Math.floor(n / 2)}">Sell half (${fmt(Math.floor(n / 2) * v)})</button>` : ''}</div>`;
 }
@@ -920,7 +933,7 @@ document.addEventListener('click', e => {
   else if (d.def) { const k = d.def, c = scaleCost(DEFENSES[k].base, DEFENSES[k].grow, S.def[k] + 1); if (canPay(c)) { pay(c); S.def[k]++; save(); } }
   else if (d.retreat) { S.retreat = d.retreat; save(); }
   else if (d.sell) { openSheet({ k:'sell', id:d.sell }); return; }
-  else if (d.sellq) { const [id, n] = d.sellq.split(':'), k = Math.min(+n, have(id)); add(id, -k); add('coins', k * RES[id].val); toast(`Sold ${fmt(k)} ${RES[id].name.toLowerCase()} for ${fmt(k * RES[id].val)} coins`); save(); renderSheet(); }
+  else if (d.sellq) { const [id, n] = d.sellq.split(':'), k = Math.min(+n, have(id)); add(id, -k); add('coins', k * RES[id].val); toast(`Sold ${fmt(k)} ${RES[id].name.toLowerCase()} for ${fmt(k * RES[id].val)} coins`); flashAt(); save(); renderSheet(); }
   else if ('copy' in d) {
     save(); const code = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); const ta = $('#imp'); ta.value = code;
     (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => toast('Save code copied'), () => { ta.select(); toast('Select the code and copy it'); }); return;
