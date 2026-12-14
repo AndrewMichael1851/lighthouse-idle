@@ -8,6 +8,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; cursor: poin
 #top { padding-top: calc(env(safe-area-inset-top, 0px) + var(--s-3)); }
 #top .stats { display: flex; gap: var(--s-3); }
 #top .oilc b { color: var(--c-brass); }
+#top .coinbtn { background: none; border: 0; padding: var(--s-1) 0; color: inherit; font: inherit; border-bottom: var(--border) dotted var(--c-line); }
 #main { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: var(--s-3) var(--s-4) var(--s-6); display: flex; flex-direction: column; gap: var(--s-2); }
 #main > .bw-heading { margin-top: var(--s-3); }
 p { margin: 0; }
