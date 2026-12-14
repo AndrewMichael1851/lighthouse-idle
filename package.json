@@ -1,0 +1,14 @@
+{
+  "name": "lighthouse-idle",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "node --check site/js/data.js && node --check site/js/game.js && node --check site/sw.js",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.1"
+  }
+}

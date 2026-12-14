@@ -1,0 +1,17 @@
+// Cloudflare Workers deploy config: serves the game in ./site as static assets.
+// Same setup as the portfolio site and AEC Showbook. Build: npm run build   Deploy: npx wrangler deploy
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lighthouse-idle",
+  "compatibility_date": "2026-12-01",
+  // Keep the public *.workers.dev URL and per-branch preview URLs on after every deploy.
+  "workers_dev": true,
+  "preview_urls": true,
+  // Required by `npx wrangler preview`, which Cloudflare runs for non-production branches (PR previews).
+  "previews": {},
+  "assets": {
+    "directory": "./site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}

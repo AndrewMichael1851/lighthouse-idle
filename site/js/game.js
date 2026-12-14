@@ -567,5 +567,7 @@ if (!S.seen) {
     <li>One action at a time, and it keeps running for up to 12 hours while you are away.</li></ul>`, [{ t:'Light the lamp', c:'pri' }]);
 }
 window.__bw = { S:() => S, D:() => D };
+// Ask the browser to keep the save even when storage runs low.
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }

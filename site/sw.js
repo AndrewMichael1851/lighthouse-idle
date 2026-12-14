@@ -1,5 +1,5 @@
 // Offline support: keep the game's files in a cache and serve them first.
-const CACHE = 'brasswick-v1';
+const CACHE = 'brasswick-v2';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/game.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {
