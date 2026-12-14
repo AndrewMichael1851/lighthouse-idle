@@ -1,0 +1,16 @@
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Same as `npm run build` (what Cloudflare runs before each deploy); needs no npm install.
+      - run: node --check site/js/data.js && node --check site/js/game.js && node --check site/sw.js
+      - run: node scripts/check-content.mjs
