@@ -12,8 +12,8 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS };', ctx, { filename: 'site/js/data.js' })
-const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS };', ctx, { filename: 'site/js/data.js' })
+const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS } = ctx.__t
 
 const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
 const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
@@ -104,4 +104,16 @@ for (const c of Object.keys(CLASSES)) {
   t.forEach((tier, i) => { if (tier.length !== 2) bad(`PERKS.${c}[${i}]: needs two options`); for (const P of tier) { if (!P.name) bad(`PERKS.${c}[${i}]: an option has no name`); for (const k of Object.keys(P)) if (!PKEYS.has(k)) bad(`PERKS.${c}[${i}] ${P.name}: unknown key "${k}"`); for (const w of P.where || []) if (!TYPES[w]) bad(`PERKS.${c}[${i}] ${P.name}: unknown tile type "${w}"`) } })
 }
 
-console.log(`Content check passed: ${Object.keys(RES).length} resources, ${BUILDINGS.length} buildings, ${Object.keys(CLASSES).length} classes, ${Object.keys(QUIRKS).length} quirks, ${Object.keys(TRINKETS).length} trinkets, ${TILES.length} tiles, ${GOALS.length} goals.`)
+// Stores and projects: caps name real resources; projects have unique ids, real unlock tiles, costs and known effects.
+for (const k of Object.keys(STORE.cap)) if (!RES[k]) bad(`STORE.cap: unknown resource "${k}"`)
+if (!BUILDINGS.some(b => b.id === 'warehouse')) bad('BUILDINGS: the warehouse is needed for store caps')
+const pids = new Set()
+for (const p of PROJECTS) {
+  if (pids.has(p.id)) bad(`PROJECTS: duplicate id "${p.id}"`); pids.add(p.id)
+  if (p.unlock && !TILES.some(t => t.id === p.unlock)) bad(`PROJECTS.${p.id}: unknown unlock tile "${p.unlock}"`)
+  for (const k of Object.keys(p.cost)) if (!RES[k]) bad(`PROJECTS.${p.id}: unknown cost resource "${k}"`)
+  for (const k of Object.keys(p.fx)) if (!['make', 'storm', 'oil', 'xp', 'rest', 'quay', 'loot', 'power'].includes(k)) bad(`PROJECTS.${p.id}: unknown effect "${k}"`)
+  for (const b of Object.keys(p.fx.make || {})) if (!BUILDINGS.some(x => x.id === b && x.make)) bad(`PROJECTS.${p.id}: "${b}" is not a working building`)
+}
+
+console.log(`Content check passed: ${Object.keys(RES).length} resources, ${BUILDINGS.length} buildings, ${Object.keys(CLASSES).length} classes, ${Object.keys(QUIRKS).length} quirks, ${Object.keys(TRINKETS).length} trinkets, ${PROJECTS.length} projects, ${TILES.length} tiles, ${GOALS.length} goals.`)

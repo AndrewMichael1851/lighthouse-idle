@@ -47,7 +47,7 @@ function fresh() {
     gear:{ weapon:0, armour:0 }, lamp:0, cleared:{}, beacons:{}, runs:[], runId:1,
     recruits:[], recruitAt:0, def:{ cannons:0, walls:0 },
     storm:{ next:0, count:0, held:0, sim:null, last:null }, damaged:{},
-    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0 }, chest:{} };
+    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{} };
 }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -70,7 +70,24 @@ const slots = id => (BM[id].slots || 0) * S.b[id].lv;
 const workers = () => BUILDINGS.reduce((s, b) => s + S.b[b.id].w, 0);
 const popCap = () => 3 + S.b.cottages.lv * BM.cottages.houses;
 const idle = () => S.pop - workers();
-const period = id => BM[id].make.t * 1000 * 0.92 ** (S.b[id].lv - 1) * (S.damaged[id] > now() ? 2 : 1);
+// Town projects: total bonus of one effect key across built stages.
+const projFx = (key, sub) => PROJECTS.reduce((m, p) => { const st = S.proj[p.id] || 0, v = sub ? (p.fx[key] || {})[sub] : p.fx[key]; return m + (st && v ? v * st : 0); }, 0);
+const projCost = p => scaleCost(p.cost, p.mult, (S.proj[p.id] || 0) + 1);
+const period = id => BM[id].make.t * 1000 * 0.92 ** (S.b[id].lv - 1) * (S.damaged[id] > now() ? 2 : 1) / (1 + projFx('make', id));
+// Store caps (warehouse) and the quay: what's over the cap, or over what you keep, sells at the quay rate.
+const cap = k => STORE.cap[k] ? Math.floor(STORE.cap[k] * STORE.grow ** (S.b.warehouse.lv - 1)) : Infinity;
+const keepAt = k => Math.floor(cap(k) * (S.keep[k] ?? 1));
+const quayRate = () => STORE.quay + projFx('quay');
+const QUAYED = {}; // coins from the quay since the last float-up, by resource
+function quay() {
+  for (const k in STORE.cap) {
+    const lim = keepAt(k), n = have(k) - lim;
+    if (n < 1) continue;
+    const c = Math.floor(Math.floor(n) * RES[k].val * quayRate());
+    S.res[k] = lim; add('coins', c); S.st.quay += c;
+    if (!OFF) QUAYED[k] = (QUAYED[k] || 0) + c;
+  }
+}
 const buildCost = id => scaleCost(BM[id].base, BM[id].grow, S.b[id].lv + 1);
 // What town work adds or uses each minute, as the stores stand now. A building short of an input
 // runs only as fast as that input comes in. Expeditions and storms are not counted.
@@ -93,7 +110,10 @@ function rates() {
     for (const [k, q] of Object.entries(b.make.in)) r[k] = (r[k] || 0) - q * per * f;
     if (b.make.bonus) r[b.make.bonus[0]] = (r[b.make.bonus[0]] || 0) + b.make.bonus[1] * per * f;
   }
-  return { r, run };
+  // a store at its keep line passes what it gains to the quay
+  const sold = {};
+  for (const k in STORE.cap) if ((r[k] || 0) > 0 && have(k) >= keepAt(k) - 1) { sold[k] = r[k]; r.coins = (r.coins || 0) + r[k] * RES[k].val * quayRate(); r[k] = 0; }
+  return { r, run, sold };
 }
 const MADE = new Set(BUILDINGS.flatMap(b => b.make ? [...Object.keys(b.make.out), ...(b.make.bonus ? [b.make.bonus[0]] : [])] : []));
 // How far along a cost is, and when town work alone will cover it.
@@ -127,12 +147,13 @@ function produce(ms) {
     for (const [k, q] of Object.entries(b.make.out)) { add(k, q * n); if (!OFF) POPS[b.id] = (POPS[b.id] || 0) + q * n; }
     if (b.make.bonus) { const [k, ch] = b.make.bonus; let got = 0; for (let i = 0; i < Math.min(n, 400); i++) if (Math.random() < ch) got++; if (n > 400) got = Math.round(n * ch); add(k, got); }
   }
+  quay();
   // villagers arrive one at a time
   if (S.pop < popCap()) { S.popAcc += ms; while (S.popAcc >= 180e3 && S.pop < popCap()) { S.popAcc -= 180e3; S.pop++; dirty = true; if (!OFF) toast('A new villager has moved into the cottages'); } }
   else S.popAcc = 0;
 }
 function recover(ms) {
-  const h = ms / 3600e3, home = S.heroes.filter(x => !x.out).sort((a, b) => b.strain - a.strain), bd = beds();
+  const h = ms / 3600e3 * (1 + projFx('rest')), home = S.heroes.filter(x => !x.out).sort((a, b) => b.strain - a.strain), bd = beds();
   home.forEach((x, i) => {
     const m = bd[i] ? bd[i].mult : 1;
     x.bed = bd[i] ? bd[i].id : null;
@@ -150,14 +171,14 @@ const perkDue = h => PERK_LEVELS.filter((lv, i) => h.lv >= lv && (h.perks || [])
 function qMod(h, key, type) { let m = 0; for (const q of qOf(h)) if (q[key] && (!q.where || q.where.includes(type))) m += q[key]; return m; }
 function partyMod(hs, key, type) { let m = 0; for (const h of hs) for (const q of qOf(h)) if (q.party && q[key] && (!q.where || q.where.includes(type))) m += q[key]; return m; }
 const lvMult = h => 1.09 ** (h.lv - 1);
-const maxHp = h => CLASSES[h.cls].hp * lvMult(h) * (1 + GEAR.armour.per * S.gear.armour) * (1 + qMod(h, 'hp'));
-const atk = (h, type) => CLASSES[h.cls].atk * lvMult(h) * (1 + GEAR.weapon.per * S.gear.weapon) * (1 + qMod(h, 'atk', type));
+const maxHp = h => CLASSES[h.cls].hp * lvMult(h) * (1 + projFx('power')) * (1 + GEAR.armour.per * S.gear.armour) * (1 + qMod(h, 'hp'));
+const atk = (h, type) => CLASSES[h.cls].atk * lvMult(h) * (1 + projFx('power')) * (1 + GEAR.weapon.per * S.gear.weapon) * (1 + qMod(h, 'atk', type));
 const power = h => Math.round(atk(h) * 4 + maxHp(h) / 4);
 const strainWord = s => s >= 75 ? 'Shaken' : s >= 50 ? 'Uneasy' : 'Steady';
 const strainCls = s => s >= 75 ? 'danger' : s >= 50 ? 'warn' : 'ok';
 const ready = h => !h.out && h.strain < 75;
 function gainXp(h, x) {
-  h.xp += Math.round(x * (1 + qMod(h, 'xp')));
+  h.xp += Math.round(x * (1 + qMod(h, 'xp') + projFx('xp')));
   let up = false;
   while (h.lv < MAX_LV && h.xp >= xpNeed(h.lv)) { h.xp -= xpNeed(h.lv); h.lv++; up = true; }
   return up;
@@ -201,7 +222,7 @@ function simRun(tile, ids, sup, retreatAt, seed) {
   const hs = ids.map(id => { const h = heroById(id); return { id, h, hp:maxHp(h) * h.hp, max:maxHp(h), strain:h.strain, down:false, xp:0 }; });
   const roles = hs.map(x => x.h.cls);
   const strainMult = 1 - (roles.includes('chaplain') ? 0.2 : 0) + partyMod(hs.map(x => x.h), 'strain', tile.type);
-  const oilUse = 1 - (roles.includes('lamplighter') ? 0.3 : 0) + partyMod(hs.map(x => x.h), 'oil', tile.type);
+  const oilUse = Math.max(0.2, 1 - (roles.includes('lamplighter') ? 0.3 : 0) + partyMod(hs.map(x => x.h), 'oil', tile.type) - projFx('oil')) * (1 + OIL_DEPTH * (d - 1));
   const warden = roles.includes('warden') ? 0.85 : 1;
   const loot = {}, events = [], rt = roomTime(d);
   const lootMult = 1 + 0.35 * (d - 1);
@@ -209,7 +230,7 @@ function simRun(tile, ids, sup, retreatAt, seed) {
   const up = hs.filter(x => !x.down);
   const addStrain = (x, n) => { x.strain = clamp(x.strain + n * Math.max(0.2, strainMult + qMod(x.h, 'strain', tile.type)), 0, 100); if (x.strain >= 100 && !x.down) { x.down = true; return true; } return false; };
   const roll = (k, n) => { const m = n * (k === 'relic' || k === 'essence' ? 1 : lootMult) * (0.7 + r() * 0.6); let v = m >= 1 ? Math.round(m) : (r() < m ? 1 : 0); if (v > 0) loot[k] = (loot[k] || 0) + v; };
-  const findMult = 1 + hs.reduce((s, x) => s + qMod(x.h, 'loot', tile.type), 0) + (roles.includes('diver') && ['cove', 'wreck'].includes(tile.type) ? 0.25 : 0);
+  const findMult = 1 + projFx('loot') + hs.reduce((s, x) => s + qMod(x.h, 'loot', tile.type), 0) + (roles.includes('diver') && ['cove', 'wreck'].includes(tile.type) ? 0.25 : 0);
   const kinds = [];
   for (let i = 0; i < tile.rooms; i++) {
     if (i === tile.rooms - 1) kinds.push(tile.boss ? 'boss' : 'fight');
@@ -358,7 +379,7 @@ function towerDps() {
 function stormStart() {
   const far = Math.max(1, ...Object.keys(S.cleared).map(id => TM[id].d)) * 0.8;
   const waves = Math.min(20, 6 + S.storm.count);
-  const str = 20 * 1.35 ** (far - 1) * 1.04 ** S.storm.count * (1 - 0.08 * Object.keys(S.beacons).length);
+  const str = 20 * 1.35 ** (far - 1) * 1.04 ** S.storm.count * (1 - 0.08 * Object.keys(S.beacons).length) * (1 - projFx('storm'));
   S.storm.sim = { wave:1, waves, str, wall:wallMax(), foes:[], spawn:0, toSpawn:0, pause:2, held:0, t:0, watch:watchers().map(h => h.id) };
   if (!OFF) toast('A storm night is rolling in. Everyone to the walls.');
 }
@@ -514,9 +535,11 @@ const perMin = v => { const a = Math.abs(v); return (v < 0 ? '−' : '+') + (a >
 const resList = ks => ks.map(k => RES[k].name.toLowerCase()).join(' and ');
 // The saving-up line under a cost you can't pay yet: how far along, and when town work covers it.
 function savingText(cost, r) {
+  const big = Object.keys(cost).filter(k => cost[k] > cap(k));
+  if (big.length) return [saving(cost, r), `Too much ${resList(big)} for your stores. Raise the warehouse first.`];
   const v = saving(cost, r);
   if (v.stuck.length) {
-    const hint = k => k === 'coins' ? 'sell stores on the quay' : MADE.has(k) ? `put villagers on the ${BUILDINGS.find(b => b.make && (b.make.out[k] || (b.make.bonus && b.make.bonus[0] === k))).name.toLowerCase()}` : `bring ${RES[k].name.toLowerCase()} back from the fog`;
+    const hint = k => k === 'coins' ? 'sell stores on the quay' : MADE.has(k) ? (b => unlocked(b) ? `put villagers on the ${b.name.toLowerCase()}` : `clear ${TM[b.unlock].name} to open the ${b.name.toLowerCase()}`)(BUILDINGS.find(b => b.make && (b.make.out[k] || (b.make.bonus && b.make.bonus[0] === k)))) : `bring ${RES[k].name.toLowerCase()} back from the fog`;
     const tips = [...new Set(v.stuck.map(hint))].slice(0, 2).join(', and ');
     return [v, `Short on ${resList(v.stuck)}: ${tips}.`];
   }
@@ -634,6 +657,7 @@ function buildingCard(b) {
   if (b.id === 'cottages') body += `<p class="small">${S.pop} villagers, room for ${popCap()}. ${idle()} without work.</p>` + (S.pop < popCap()
     ? `<div class="bw-cycle" data-pop>${bar(S.popAcc / 180e3 * 100, 'solid bw-bar-live', 'Next villager')}<span class="bw-meta"><span data-cyct>Next villager in ${dur(180e3 - S.popAcc)}</span></span></div>` : '<p class="small dim">The cottages are full. Raise them to make room.</p>');
   if (b.beds) body += `<p class="small">${b.beds * st.lv} ${b.beds * st.lv === 1 ? 'bed' : 'beds'}.</p>`;
+  if (b.id === 'warehouse') body += `<p class="small">Each store holds ${Math.round(STORE.grow ** (st.lv - 1) * 100)}% of its base: ${fmt(cap('fish'))} fish, ${fmt(cap('oil'))} lamp oil, ${fmt(cap('brass'))} brass.</p>`;
   if (b.id === 'tavern') body += `<p class="small">Roster room for ${rosterCap()}.</p>`;
   if (b.id === 'workshop' && st.lv) body += gearHtml();
   if (b.cure && st.lv) body += `<p class="small dim">Tap a hero on the Party screen to lift a bad quirk here for 1 relic.</p>`;
@@ -648,17 +672,40 @@ function gearHtml() {
   }).join('');
 }
 function rateHtml(k) {
+  if (RT.sold && RT.sold[k]) return `<small class="bw-rate good">Full · to quay</small>`;
   const v = RT.r[k] || 0;
   if (Math.abs(v) < 0.005) return '<small class="bw-rate"></small>';
   const out = v < 0 && have(k) > 0 && have(k) / -v < 60 ? ` · out in ${dur(have(k) / -v * 60e3)}` : '';
   return `<small class="bw-rate ${v < 0 ? 'bad' : 'good'}">${perMin(v)}${out}</small>`;
 }
+function projectsHtml() {
+  const open = PROJECTS.filter(p => !p.unlock || cleared(p.unlock));
+  let h = heading('Projects') + '<p class="small dim">Big, slow works for the whole town. Each stage adds a lasting bonus.</p>';
+  h += PROJECTS.map(p => {
+    const st = S.proj[p.id] || 0;
+    if (p.unlock && !cleared(p.unlock)) return `<div class="bw-panel bcard shut"><div class="row between"><h3 class="bw-panel-title">${esc(p.name)}</h3><span class="bw-label">Locked</span></div><p class="small dim">Clear ${esc(TM[p.unlock].name)} to start it.</p></div>`;
+    const c = projCost(p), can = canPay(c), done = st >= p.stages;
+    return `<div class="bw-panel bcard"><div class="row between"><h3 class="bw-panel-title">${esc(p.name)}</h3><span class="bw-label">Stage ${st} of ${p.stages}</span></div>
+      <p class="small dim">${esc(p.blurb)}</p><p class="small">${projText(p, 1)} a stage${st ? `. Now: ${projText(p, st)}` : ''}.</p>
+      ${done ? '<p class="small goodc">Finished.</p>' : `<div class="upg"><div class="row between">${costHtml(c)}<button class="bw-btn${can ? ' primary' : ''}" data-proj="${p.id}" ${can ? '' : 'disabled'}>${st ? 'Next stage' : 'Begin'}</button></div>${saveUp(c)}</div>`}</div>`;
+  }).join('');
+  return open.length || PROJECTS.length ? h : '';
+}
+function projText(p, n) {
+  const f = p.fx, pc = v => `${Math.round(v * n * 100)}%`, out = [];
+  if (f.make) out.push(Object.entries(f.make).map(([b, v]) => `${BM[b].name.toLowerCase()} ${pc(v)} faster`).join(', '));
+  if (f.storm) out.push(`storms ${pc(f.storm)} weaker`); if (f.oil) out.push(`parties burn ${pc(f.oil)} less oil`);
+  if (f.xp) out.push(`${pc(f.xp)} more experience`); if (f.rest) out.push(`heroes recover ${pc(f.rest)} faster`);
+  if (f.quay) out.push(`the quay pays ${pc(f.quay)} more`); if (f.loot) out.push(`${pc(f.loot)} more loot`); if (f.power) out.push(`every hero ${pc(f.power)} stronger`);
+  const t = out.join(', '); return t.charAt(0).toUpperCase() + t.slice(1);
+}
 function pTown() {
   const idleN = idle();
   let html = `<div class="bw-panel"><div class="row between"><span class="bw-label">Villagers</span><b class="bw-stat">${S.pop} <small>of ${popCap()}</small></b></div>
     <p class="small ${idleN ? 'warnc' : 'dim'}">${idleN ? `${idleN} ${idleN === 1 ? 'villager is' : 'villagers are'} waiting for work. Tap + on a building.` : 'Everyone has work.'}</p></div>`;
-  html += heading('Stores') + '<p class="small dim">Change a minute from town work. Tap to sell.</p>' + `<div class="stores">${Object.keys(RES).filter(k => have(k) > 0 || ['fish', 'wood', 'oil', 'ration'].includes(k)).map(k => `<button class="store" data-sell="${k}" data-res="${k}" aria-label="${esc(RES[k].name)}: ${fmt(have(k))}">${resIc(k)}<b>${fmt(have(k))}</b><span>${esc(RES[k].name)}</span>${rateHtml(k)}</button>`).join('')}</div>`;
-  html += heading('Buildings') + BUILDINGS.filter(b => b.make || b.beds || b.id === 'cottages' || b.id === 'workshop').map(buildingCard).join('');
+  html += heading('Stores') + `<p class="small dim">Tap a store to trade it. When a store is full, the quay trader buys the extra at ${Math.round(quayRate() * 100)}% of its price, so nothing goes to waste. The warehouse makes every store bigger.</p>` + `<div class="stores">${Object.keys(RES).filter(k => have(k) > 0 || ['fish', 'wood', 'oil', 'ration'].includes(k)).map(k => `<button class="store" data-sell="${k}" data-res="${k}" aria-label="${esc(RES[k].name)}: ${fmt(have(k))}">${resIc(k)}<b>${fmt(have(k))}</b><span>${esc(RES[k].name)}</span>${STORE.cap[k] ? bar(have(k) / cap(k) * 100, have(k) >= keepAt(k) - 1 ? 'warn' : 'solid', `${RES[k].name} store`) : ''}${rateHtml(k)}</button>`).join('')}</div>`;
+  html += projectsHtml();
+  html += heading('Buildings') + BUILDINGS.filter(b => b.make || b.beds || ['cottages', 'workshop', 'warehouse'].includes(b.id)).map(buildingCard).join('');
   return html;
 }
 function pLamp() {
@@ -712,7 +759,7 @@ function planSheet(s) {
   const t = TM[s.id], avail = S.heroes.filter(h => !h.out);
   s.sel = s.sel.filter(id => avail.some(h => h.id === id));
   const sel = s.sel.map(heroById);
-  const need = Math.ceil(t.rooms * (sel.some(h => h.cls === 'lamplighter') ? 0.7 : 1));
+  const need = Math.ceil(t.rooms * Math.max(0.2, (sel.some(h => h.cls === 'lamplighter') ? 0.7 : 1) + partyMod(sel, 'oil', t.type) - projFx('oil')) * (1 + OIL_DEPTH * (t.d - 1)));
   const T = TYPES[t.type];
   let h = `<h2 class="bw-title">${esc(t.name)}</h2><p class="small dim">${T.name} · danger ${t.d} · ${t.rooms} rooms · brings back ${Object.keys(T.loot).map(k => esc(RES[k].name.toLowerCase())).join(', ')}${t.boss ? ', fog essence and relics' : ''}.</p>`;
   h += heading('Who goes') + `<p class="small dim">Pick up to 4. Tap again to leave someone home.</p>`;
@@ -858,7 +905,7 @@ function renderSheet() {
 function coinSheet() {
   const top = Object.keys(RES).filter(k => !['coins', 'relic', 'essence'].includes(k) && RES[k].kind !== 'supply' && have(k) >= 2).sort((a, b) => have(b) * RES[b].val - have(a) * RES[a].val).slice(0, 4);
   let h = `<h2 class="bw-title">${resIc('coins')}Coins</h2><p class="small dim">${fmt(have('coins'))} in the strongbox. No building makes coins. They come from:</p>
-    <ul class="tips"><li><b>Selling stores.</b> The trader on the quay buys anything in Stores. Tap a store on the Town screen, or sell below.</li>
+    <ul class="tips"><li><b>The quay.</b> When a store is full, or over what you chose to keep, the trader buys the extra on his own at ${Math.round(quayRate() * 100)}%. Tap a store to set how much to keep.</li><li><b>Selling stores.</b> The trader on the quay buys anything in Stores. Tap a store on the Town screen, or sell below.</li>
     <li><b>Expeditions.</b> Wrecks, caves, ruins and chapels bring coins home, and a first clear pays a bonus that grows with danger.</li>
     <li><b>The keeper’s log.</b> Many entries pay coins.</li>
     <li><b>Storm nights.</b> Holding the wall brings coins in.</li>
@@ -870,7 +917,9 @@ function coinSheet() {
 function sellSheet(id) {
   const n = have(id), v = RES[id].val;
   if (id === 'coins') return coinSheet();
-  return `<h2 class="bw-title">${resIc(id)}${esc(RES[id].name)}</h2><p class="small dim">${fmt(n)} in stores. The trader on the quay pays ${v} each.</p>
+  const keep = STORE.cap[id] ? `${heading('Keep in store')}<p class="small dim">Holds ${fmt(cap(id))}. Anything over what you keep sells to the quay at ${Math.round(quayRate() * 100)}%, about ${fmt(v * quayRate())} each, on its own.</p>
+    <div class="row wrap">${STORE.keep.map(f => `<button class="bw-btn${(S.keep[id] ?? 1) === f ? ' primary' : ''}" data-keep="${id}:${f}">${f === 1 ? 'All' : f === 0 ? 'None' : Math.round(f * 100) + '%'}</button>`).join('')}</div>` : '';
+  return `<h2 class="bw-title">${resIc(id)}${esc(RES[id].name)}</h2><p class="small dim">${fmt(n)} in stores. The trader on the quay pays ${v} each when you sell by hand.</p>${keep}${heading('Sell now')}
     <div class="row wrap">${[10, 100].filter(k => k <= n).map(k => `<button class="bw-btn" data-sellq="${id}:${k}">Sell ${k}</button>`).join('')}${n ? `<button class="bw-btn" data-sellq="${id}:${Math.floor(n / 2)}">Sell half (${fmt(Math.floor(n / 2) * v)})</button>` : ''}</div>`;
 }
 
@@ -898,7 +947,7 @@ function live() {
   RT = rates();
   for (const el of document.querySelectorAll('[data-end]')) { const left = +el.dataset.end - now(); el.textContent = el.dataset.pre + dur(left); if (left <= 0 && el.closest('#next')) dirty = true; }
   for (const el of document.querySelectorAll('[data-res]')) {
-    const k = el.dataset.res; el.querySelector('b').textContent = fmt(have(k)); el.querySelector('.bw-rate').outerHTML = rateHtml(k);
+    const k = el.dataset.res; el.querySelector('b').textContent = fmt(have(k)); el.querySelector('.bw-rate').outerHTML = rateHtml(k); const sb = el.querySelector('.bw-bar > i'); if (sb) sb.style.setProperty('--v', clamp(have(k) / cap(k) * 100, 0, 100) + '%');
   }
   for (const el of document.querySelectorAll('[data-cost]')) {
     const c = JSON.parse(el.dataset.cost);
@@ -927,7 +976,7 @@ document.addEventListener('click', e => {
   else if (d.plan) {
     const fresh = S.heroes.filter(h => ready(h)).sort((a, b) => a.strain - b.strain || b.lv - a.lv).slice(0, 4).map(h => h.id);
     const t = TM[d.plan];
-    openSheet({ k:'plan', id:d.plan, sel:fresh, sup:{ oil:Math.min(have('oil'), t.rooms), ration:Math.min(have('ration'), fresh.length * (t.rooms > 4 ? 1 : 0)), bandage:Math.min(have('bandage'), t.rooms > 3 ? 2 : 0), tonic:Math.min(have('tonic'), t.d >= 5 ? 2 : 0) } });
+    openSheet({ k:'plan', id:d.plan, sel:fresh, sup:{ oil:Math.min(have('oil'), Math.ceil(t.rooms * (1 + OIL_DEPTH * (t.d - 1)))), ration:Math.min(have('ration'), fresh.length * (t.rooms > 4 ? 1 : 0)), bandage:Math.min(have('bandage'), t.rooms > 3 ? 2 : 0), tonic:Math.min(have('tonic'), t.d >= 5 ? 2 : 0) } });
     return;
   }
   else if (d.pick && s && s.k === 'plan') { const id = +d.pick; s.sel = s.sel.includes(id) ? s.sel.filter(x => x !== id) : s.sel.length < 4 ? [...s.sel, id] : s.sel; renderSheet(); return; }
@@ -938,6 +987,8 @@ document.addEventListener('click', e => {
   else if ('claim' in d) { if (goalDone()) { const g = goal(); for (const [k, n] of Object.entries(g.reward)) add(k, n); S.goal++; toast('Logged. ' + Object.entries(g.reward).map(([k, n]) => `+${fmt(n)} ${RES[k].name.toLowerCase()}`).join(', ')); save(); } }
   else if (d.hero) openSheet({ k:'hero', id:+d.hero });
   else if (d.equip) { const [id, t] = d.equip.split(':'), h = heroById(+id), i = h ? h.trinkets.indexOf(null) : -1; if (h && !h.out && i >= 0 && S.chest[t]) { chestAdd(t, -1); h.trinkets[i] = t; toast(`${h.name.split(' ')[0]} wears the ${TRINKETS[t].name.toLowerCase()}`); save(); renderSheet(); } }
+  else if (d.keep) { const [id, f] = d.keep.split(':'); S.keep[id] = +f; if (+f === 1) delete S.keep[id]; quay(); save(); renderSheet(); }
+  else if (d.proj) { const p = PROJECTS.find(x => x.id === d.proj), c = p && projCost(p); if (p && (S.proj[p.id] || 0) < p.stages && canPay(c)) { pay(c); S.proj[p.id] = (S.proj[p.id] || 0) + 1; toast(`${p.name}: stage ${S.proj[p.id]} done`); flashAt(); save(); } }
   else if (d.perk) {
     const [id, i, c] = d.perk.split(':').map(Number), h = heroById(id);
     if (h && !h.out && h.lv >= PERK_LEVELS[i] && h.perks[i] !== c) {
@@ -993,6 +1044,11 @@ function cycles(t) {
   if (pe) { pe.querySelector('.bw-bar > i').style.setProperty('--v', S.popAcc / 180e3 * 100 + '%'); pe.querySelector('[data-cyct]').textContent = `Next villager in ${dur(180e3 - S.popAcc)}`; }
   if (t - lastPop < 700) return;
   lastPop = t;
+  for (const k in QUAYED) {
+    const el = $(`[data-res="${k}"]`), n = QUAYED[k]; delete QUAYED[k];
+    if (!el || n < 1) continue;
+    const f = document.createElement('span'); f.className = 'bw-float'; f.innerHTML = `+${fmt(n)} ${resIc('coins')}`; el.append(f); setTimeout(() => f.remove(), 1200);
+  }
   for (const id in POPS) {
     const card = $(`[data-card="${id}"]`), n = POPS[id]; delete POPS[id];
     if (!card || n < 1) continue;
@@ -1010,7 +1066,7 @@ function frame(t) {
     lastUi = t;
     if (dirty || (U.page === 'map' && (activeRuns().length || S.storm.sim))) render(); else live();
   } else if (S.storm.sim) drawFoes();
-  if (U.page === 'town') cycles(t); else for (const id in POPS) delete POPS[id];
+  if (U.page === 'town') cycles(t); else { for (const id in POPS) delete POPS[id]; for (const k in QUAYED) delete QUAYED[k]; }
   if (now() - lastSave > 10000) { lastSave = now(); save(); }
   requestAnimationFrame(frame);
 }
