@@ -212,6 +212,43 @@ const TRINKETS = {
 // Chance a cleared run brings one home: base + per danger level, up to max. A guardian's own trinket comes the first time.
 const TRINKET_DROP = { base:0.12, perD:0.02, max:0.35, bossAgain:0.25 };
 
+// Perk choices: at levels 5, 10 and 20 each hero picks one of two for their class. Same effect keys as quirks.
+// A pick can be changed at home for coins (PERK_RETHINK coins x level). Never rename a class key or reorder a tier.
+const PERK_LEVELS = [5, 10, 20];
+const PERK_RETHINK = 40;
+const PERKS = {
+  harpooner: [
+    [{ name:'Braced stance', guard:-0.12 }, { name:'Long reach', atk:0.12 }],
+    [{ name:'Old scars', hp:0.18 }, { name:'Tide hunter', atk:0.30, where:['cove','wreck','shore'] }],
+    [{ name:'Unmoved', guard:-0.20, hp:0.10 }, { name:'Whaler’s fury', atk:0.30, strain:0.05 }],
+  ],
+  lamplighter: [
+    [{ name:'Trimmed wicks', oil:-0.15, party:true }, { name:'Bright eyes', loot:0.15 }],
+    [{ name:'Steady flame', strain:-0.08, party:true }, { name:'Lamp-black', atk:0.20 }],
+    [{ name:'Never dark', oil:-0.20, strain:-0.05, party:true }, { name:'Beacon heart', loot:0.30 }],
+  ],
+  chaplain: [
+    [{ name:'Litany', strain:-0.06, party:true }, { name:'Firm hand', hp:0.15 }],
+    [{ name:'Calm waters', strain:-0.10, party:true, where:['cove','wreck','shore','marsh'] }, { name:'Penitent', atk:0.25, strain:0.05 }],
+    [{ name:'Benediction', strain:-0.10, party:true }, { name:'Shepherd', xp:0.30 }],
+  ],
+  gunner: [
+    [{ name:'Overcharged', atk:0.15, strain:0.05 }, { name:'Careful aim', atk:0.08, loot:0.05 }],
+    [{ name:'Scrap salvager', loot:0.20, where:['wreck','ruin'] }, { name:'Rapid fire', atk:0.20 }],
+    [{ name:'Big bore', atk:0.35, hp:-0.10 }, { name:'Clockwork sights', atk:0.20, xp:0.20 }],
+  ],
+  diver: [
+    [{ name:'Deep lungs', hp:0.12 }, { name:'Pearl eye', loot:0.15, where:['cove','wreck'] }],
+    [{ name:'Cold blood', strain:-0.15 }, { name:'Knife work', atk:0.20 }],
+    [{ name:'Black water', atk:0.30, strain:-0.10, where:['cove','wreck','shore'] }, { name:'Salvage master', loot:0.30 }],
+  ],
+  warden: [
+    [{ name:'Shield wall', guard:-0.10 }, { name:'Old drills', atk:0.10, hp:0.05 }],
+    [{ name:'Night rounds', strain:-0.10, oil:-0.05, party:true }, { name:'Iron hide', hp:0.20 }],
+    [{ name:'Unbroken', guard:-0.25 }, { name:'Veteran', atk:0.15, xp:0.20 }],
+  ],
+};
+
 const GOALS = [
   { id:'fishers',   text:'Put two villagers to work at the harbour',   reward:{ coins:40 } },
   { id:'first_run', text:'Send a party into the fog',                  reward:{ oil:10, ration:6 } },
