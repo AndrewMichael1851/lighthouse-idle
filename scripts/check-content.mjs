@@ -12,8 +12,8 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES };', ctx, { filename: 'site/js/data.js' })
-const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS };', ctx, { filename: 'site/js/data.js' })
+const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS } = ctx.__t
 
 const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
 const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
@@ -95,5 +95,13 @@ for (const [id, t] of Object.entries(TRINKETS)) {
 if (!(TRINKET_DROP.base >= 0 && TRINKET_DROP.max <= 1)) bad('TRINKET_DROP: chances must be between 0 and 1')
 for (const [id, r] of Object.entries(RES)) if (r.kind === 'supply' && !r.use) bad(`RES.${id}: supplies need a "use" line for the planner`)
 for (const [id, c] of Object.entries(CLASSES)) if (!LINES[c.line]) bad(`CLASSES.${id}: line "${c.line}" is not in LINES`)
+
+// Perks: every class has one tier per perk level, two options each, known keys only.
+const PKEYS = new Set(['name', 'where', 'party', 'atk', 'hp', 'strain', 'oil', 'loot', 'xp', 'guard'])
+for (const c of Object.keys(CLASSES)) {
+  const t = PERKS[c]
+  if (!t || t.length !== PERK_LEVELS.length) { bad(`PERKS.${c}: needs ${PERK_LEVELS.length} tiers`); continue }
+  t.forEach((tier, i) => { if (tier.length !== 2) bad(`PERKS.${c}[${i}]: needs two options`); for (const P of tier) { if (!P.name) bad(`PERKS.${c}[${i}]: an option has no name`); for (const k of Object.keys(P)) if (!PKEYS.has(k)) bad(`PERKS.${c}[${i}] ${P.name}: unknown key "${k}"`); for (const w of P.where || []) if (!TYPES[w]) bad(`PERKS.${c}[${i}] ${P.name}: unknown tile type "${w}"`) } })
+}
 
 console.log(`Content check passed: ${Object.keys(RES).length} resources, ${BUILDINGS.length} buildings, ${Object.keys(CLASSES).length} classes, ${Object.keys(QUIRKS).length} quirks, ${Object.keys(TRINKETS).length} trinkets, ${TILES.length} tiles, ${GOALS.length} goals.`)

@@ -144,3 +144,8 @@ textarea { width: 100%; background: var(--c-void); color: var(--c-text); border:
 /* A trinket found on a run, in the report */
 .found { border-color: var(--c-brass); }
 .found .bw-chip { align-self: flex-start; }
+
+/* Perk choices on the hero sheet */
+.perk { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-2) 0; border-bottom: var(--border) solid var(--c-panel-edge); }
+.perk.due .bw-label { color: var(--c-ok); }
+.perkopt.off { opacity: .6; }
