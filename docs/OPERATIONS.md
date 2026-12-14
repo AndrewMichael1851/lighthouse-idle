@@ -44,6 +44,7 @@ Owner: Andrew, on personal accounts only. Last checked: 2026-12-14.
 
 ## If something breaks
 
+- **A merge to `main` doesn't deploy at all** (no new row in the Worker's Deployments tab, and no Cloudflare bot comment on pull requests): Workers Builds isn't hearing about pushes. Fixed 2026-12-14 after PRs 1 to 3 never deployed. Check Worker > Settings > Build > Git repository is connected to `AndrewMichael1851/lighthouse-idle` with production branch `main`, and that GitHub > Settings > Applications > Cloudflare Workers and Pages has access to this repo. Then push or merge any change to `main` to start a build.
 - **Build fails on Cloudflare:** open the build log in the Worker's Deployments tab. `npm run build` prints the exact file and table entry for content mistakes. Run it locally to reproduce.
 - **Game blank or broken after a deploy:** check the browser console. A blocked request (CSP) means something new loads from another site; add that host to `site/_headers`. To roll back, revert the commit on `main`, or in Cloudflare pick the previous deployment and choose Rollback.
 - **A player's save looks wrong:** they can paste a save code from before (Lamp > Load save code). Saves are never touched by deploys, only by game code, so check the last change to the load and `fresh()` logic in `site/js/game.js`.
