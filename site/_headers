@@ -1,0 +1,19 @@
+# Browser safety settings for every file the game serves (Cloudflare reads this file and does not serve it).
+# Adapted from AEC Showbook's public/_headers. GitHub Pages ignores it.
+#  - HTTPS only, for a year.
+#  - Other websites can't show the game inside a frame.
+#  - Scripts come only from the game itself. Fonts come from Google Fonts (Pixelify Sans), so
+#    fonts.googleapis.com (the stylesheet) and fonts.gstatic.com (the font files) are allowed.
+#  - Item icons are drawn on a canvas and shown as data: images.
+# If a new feature loads anything from another site, add it here or the browser will block it.
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+
+# Always check for a new service worker, so updates reach installed copies promptly.
+/sw.js
+  Cache-Control: no-cache

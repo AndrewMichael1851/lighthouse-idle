@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "build": "node --check site/js/data.js && node --check site/js/game.js && node --check site/sw.js",
+    "build": "npm run check",
+    "check": "node --check site/js/data.js && node --check site/js/game.js && node --check site/sw.js && node scripts/check-content.mjs",
+    "check:content": "node scripts/check-content.mjs",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
