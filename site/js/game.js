@@ -591,7 +591,7 @@ function runPanel(r) {
     <rect x="143" y="25" width="3" height="4" class="f-lamp bw-flicker"/></svg>
     <div class="row"><span class="bw-label">Rooms</span>${bar(seen.length / t.rooms * 100, 'solid', 'Rooms done', ` data-run="${r.id}"`)}<span class="bw-stat"><small>${seen.length}/${t.rooms}</small></span></div>
     <ul class="bw-log">${last.length ? last.map(e => e.lines.slice(0, 1).map(([c, l]) => `<li><span class="bw-label">Room ${e.room}</span><span class="${c}">${esc(l)}</span></li>`).join('')).join('') : '<li><span class="bw-label">Start</span><span>The fog closed behind them.</span></li>'}</ul>
-    ${back ? `<button class="bw-btn primary wide" data-collect="${r.id}">Welcome them home</button>` : `<div class="bw-meta"><span>${hs.map(h => esc(h.name.split(' ')[0])).join(', ')}</span><span>${Math.round(el / total * 100)}% of the way</span></div>`}</div>`;
+    ${back ? `<button class="bw-btn primary wide" data-collect="${r.id}">Welcome them home</button>` : `<div class="bw-meta"><span>${hs.map(h => esc(h.name.split(' ')[0])).join(', ')}</span><span data-way="${r.start}:${total}">${Math.round(el / total * 100)}% of the way</span></div>`}</div>`;
 }
 function pMap() {
   const runs = activeRuns();
@@ -898,8 +898,11 @@ function renderSheet() {
   else if (s.k === 'storm') body = stormSheet();
   else if (s.k === 'intro') body = introSheet();
   else if (s.k === 'sell') body = sellSheet(s.id);
+  const old = el.querySelector('.sheet'), keep = old && el.dataset.k === s.k + ':' + (s.id ?? '') ? old.scrollTop : 0;
+  el.dataset.k = s.k + ':' + (s.id ?? '');
   el.innerHTML = `<div class="sheet bw-panel" role="dialog" aria-modal="true"><button class="x" data-close aria-label="Close">${icon('<path d="M6 6l12 12M18 6L6 18"/>')}</button>${body}</div>`;
   el.hidden = false;
+  if (keep) el.querySelector(".sheet").scrollTop = keep;
 }
 // Coins: where they come from, plus quick sales of the fullest stores.
 function coinSheet() {
@@ -945,6 +948,7 @@ function render() {
 }
 function live() {
   RT = rates();
+  for (const el of document.querySelectorAll('[data-way]')) { const [st, tot] = el.dataset.way.split(':').map(Number); el.textContent = `${Math.min(100, Math.round((now() - st) / tot * 100))}% of the way`; }
   for (const el of document.querySelectorAll('[data-end]')) { const left = +el.dataset.end - now(); el.textContent = el.dataset.pre + dur(left); if (left <= 0 && el.closest('#next')) dirty = true; }
   for (const el of document.querySelectorAll('[data-res]')) {
     const k = el.dataset.res; el.querySelector('b').textContent = fmt(have(k)); el.querySelector('.bw-rate').outerHTML = rateHtml(k); const sb = el.querySelector('.bw-bar > i'); if (sb) sb.style.setProperty('--v', clamp(have(k) / cap(k) * 100, 0, 100) + '%');
@@ -1059,12 +1063,14 @@ function cycles(t) {
 }
 
 // ---------- loop ----------
-let lastUi = 0, lastSave = now();
+let lastUi = 0, lastSave = now(), lastSig = '';
 function frame(t) {
   tick();
   if (t - lastUi > 1000) {
     lastUi = t;
-    if (dirty || (U.page === 'map' && (activeRuns().length || S.storm.sim))) render(); else live();
+    // The map re-renders only when a run reaches a new room or comes home, so animations keep running smoothly.
+    const sig = U.page === 'map' ? S.runs.filter(r => !r.done).map(r => `${r.id}:${r.o.events.filter(e => e.at <= now() - r.start).length}:${now() >= r.end}`).join() + (S.storm.sim ? `|${S.storm.sim.wave}` : '') : '';
+    if (dirty || sig !== lastSig) { lastSig = sig; render(); } else live();
   } else if (S.storm.sim) drawFoes();
   if (U.page === 'town') cycles(t); else { for (const id in POPS) delete POPS[id]; for (const k in QUAYED) delete QUAYED[k]; }
   if (now() - lastSave > 10000) { lastSave = now(); save(); }

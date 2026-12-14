@@ -55,7 +55,7 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 - Under 5 seconds: `step(ms)` runs production, recovery and any live storm.
 - Over 5 seconds (the tab slept): `catchUp(ms)` runs the offline path.
 
-The UI re-renders once a second when something changed or a timer is on screen, and otherwise only updates timers in place (`data-end` attributes).
+The UI re-renders once a second only when something changed (`dirty`) or, on the map, when a run reaches a new room, comes home or a storm wave turns (a signature string). Otherwise it updates in place: timers (`data-end`), run progress (`data-way`), so CSS animations never restart. `renderSheet` keeps the sheet's scroll position when it redraws the same sheet.
 
 Live pieces that change between renders update in place, so taps aren't lost to a re-render:
 
