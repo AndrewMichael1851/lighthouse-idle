@@ -4,6 +4,8 @@ What changed in each release, newest first. Add a line under **Unreleased** in t
 
 ## Unreleased
 
+- **Clearer expeditions.** The planner says what each supply does, with a suggested amount for this tile, and that unused supplies come home. Hero picks show class, level, front or back line and strain. A party panel lists the perks and party quirks you're bringing, warns about gaps (no front line, no lamplighter, no chaplain) and names the shared gear. The hero sheet explains the hero's line. Supply and line text live in data.js (`RES[].use`, `LINES`).
+- The expedition log's first line is labelled "Start" so it no longer overlaps.
 - **Every clock shows.** Working buildings have a live cycle bar ("Next in 7s", rate a minute), or a flowing bar when working flat out, or a red bar naming what they're waiting for. Finished batches float up off the building. The cottages show the next villager.
 - **Rates in Stores.** Each store shows its change a minute from town work, red when falling, with "out in" when it will run dry within the hour.
 - **Next up strip** under the scene: the next three things to happen with countdowns (party back, storm, villager, recruits). Tap one to jump to its screen.

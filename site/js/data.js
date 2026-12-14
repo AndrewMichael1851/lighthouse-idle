@@ -14,10 +14,10 @@ const RES = {
   salvage: { name:'Salvage',      kind:'raw',    val:8,   icon:'<path d="M4 18l4-10h8l4 10z"/><path d="M8 8l2-3h4l2 3M10 13h4"/>' },
   brass:   { name:'Brass ingot',  kind:'made',   val:20,  icon:'<path d="M3 16l3-6h12l3 6z"/><path d="M6 10l2-3h8l2 3"/>' },
   glass:   { name:'Glass pane',   kind:'made',   val:16,  icon:'<rect x="5" y="4" width="14" height="16"/><path d="M8 8l3-3M8 13l7-7"/>' },
-  oil:     { name:'Lamp oil',     kind:'supply', val:6,   icon:'<path d="M12 4c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z"/>' },
-  ration:  { name:'Rations',      kind:'supply', val:8,   icon:'<rect x="4" y="8" width="16" height="11" rx="1"/><path d="M4 12h16M9 8V5h6v3"/>' },
-  bandage: { name:'Bandages',     kind:'supply', val:10,  icon:'<rect x="4" y="9" width="16" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="M11 11h2v2h-2z"/>' },
-  tonic:   { name:'Calming tonic',kind:'supply', val:18,  icon:'<path d="M10 3h4M11 3v4l-4 7a4 4 0 0 0 4 6h2a4 4 0 0 0 4-6l-4-7V3"/><path d="M8 14h8"/>' },
+  oil:     { name:'Lamp oil',     kind:'supply', val:6,   use:'One burns per room to keep the lantern lit. In the dark, strain climbs 60% faster and blows land 20% softer.', icon:'<path d="M12 4c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z"/>' },
+  ration:  { name:'Rations',      kind:'supply', val:8,   use:'Eaten at a camp, one per hero: strain −15 and some healing. Without them a camp gives only −5.', icon:'<rect x="4" y="8" width="16" height="11" rx="1"/><path d="M4 12h16M9 8V5h6v3"/>' },
+  bandage: { name:'Bandages',     kind:'supply', val:10,  use:'Used in a fight on a hero below 40% health: heals 40%. Keeps heroes standing for longer runs.', icon:'<rect x="4" y="9" width="16" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="M11 11h2v2h-2z"/>' },
+  tonic:   { name:'Calming tonic',kind:'supply', val:18,  use:'Given to a hero whose strain reaches 70: strain −30. Keeps a hero from being shaken out of the run.', icon:'<path d="M10 3h4M11 3v4l-4 7a4 4 0 0 0 4 6h2a4 4 0 0 0 4-6l-4-7V3"/><path d="M8 14h8"/>' },
   essence: { name:'Fog essence',  kind:'rare',   val:40,  icon:'<path d="M5 14c0-3 3-4 5-3 0-3 4-5 6-2 3 0 4 3 3 5"/><path d="M4 18h16M7 21h10"/>' },
   relic:   { name:'Relic',        kind:'rare',   val:120, icon:'<path d="M12 3l3 5 5 1-4 4 1 6-5-3-5 3 1-6-4-4 5-1z"/>' },
 };
@@ -62,6 +62,12 @@ const CLASSES = {
   gunner:     { name:'Tinker-gunner', line:'back',  hp:38, atk:9, portrait:'goggle',  perk:'Hits hardest of all.', blurb:'Built the gun herself. Mostly trusts it.' },
   diver:      { name:'Diver',         line:'front', hp:55, atk:6, portrait:'diver',   perk:'Finds 25% more loot in coves and wrecks.', blurb:'Has been under the black water and came back up.', unlock:'black_water' },
   warden:     { name:'Warden',        line:'front', hp:75, atk:5, portrait:'warden',  perk:'Heroes beside them take 15% less damage.', blurb:'An old wall guard who still walks the rounds.', unlock:'tidal_crypt' },
+};
+
+// What a line means, shown on the planner and hero sheet.
+const LINES = {
+  front: { name:'Front line', text:'Stands in front and takes most of the blows.' },
+  back:  { name:'Back line',  text:'Fights from behind the front line and is hit less often.' },
 };
 
 const FIRST_NAMES = ['Mara','Odo','Hale','Tam','Wren','Bess','Corin','Ada','Jory','Nell','Silas','Ivo','Rook','Petra','Ansel','Tilda','Moll','Esk','Garret','Fen','Ida','Linus','Orla','Saul','Vesna','Bram','Cass','Dov','Elsie','Finch'];

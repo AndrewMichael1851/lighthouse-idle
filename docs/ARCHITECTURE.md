@@ -59,6 +59,7 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 - `live()` (once a second) refreshes `RT = rates()`, timers (`data-end`), store amounts and rates (`data-res`) and saving-up bars (`data-cost`). When a cost becomes payable or a Next up timer runs out it sets `dirty`, so the next second re-renders.
 - `cycles()` (every frame, Town screen only) moves building cycle bars (`data-cyc`) and the next-villager bar (`data-pop`), and floats up gains that `produce()` queued in `POPS`.
 - `rates()` gives the change a minute from town work as the stores stand: a building short of an input runs only as fast as that input comes in. `saving(cost)` uses it to say how far along a cost is and when town work will cover it.
+- The planner (`planSheet`, `partyPanel`) reads supply text from `RES[k].use` and line text from `LINES` in data.js.
 - `nextUp()` builds the Next up strip (`#next`): the three soonest of parties back, a log entry to claim, the storm, idle villagers or the next villager, and new recruits.
 
 ## Town
