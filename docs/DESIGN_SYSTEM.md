@@ -121,7 +121,7 @@ All live in `components.css`, are shown in the style guide, and start with `bw-`
 | Cycle, saving up | `.bw-cycle`, `.bw-save` | A bar plus a meta line: a building's next batch ("Next in 7s", rate on the right), or how far along a cost is ("Ready in about 4m" or what to do) |
 | Rate | `.bw-rate` + `.good` / `.bad` | The change a minute under a stored amount |
 | Float | `.bw-float` | "+2 fish" rising off the card that made it; the card needs `position: relative` |
-| Next up | `.bw-next`, `.bw-next-item` + `.good` / `.bad` | The strip under the scene: the next three things to happen, each a button to its screen |
+| Next up | `.bw-next`, `.bw-next-item` + `.good` / `.bad` / `.buff` | The strip under the scene: the next three things to happen, each a button to its screen, then one dashed `.buff` chip per lasting bonus (finished project stages) |
 | Ledger | `.bw-ledger` | Icon, name, amount rows; the welcome back report |
 | Label, tag, chip | `.bw-label`, `.bw-tag`, `.bw-chip` + `.good` / `.bad` | Labels, short states (SHAKEN), quirks |
 | Trinket rank | `.bw-chip` + `.bw-rank-1` / `.bw-rank-2` / `.bw-rank-3` | Trinket names: common plain, rare in brass, storied in lamp light with a soft glow |

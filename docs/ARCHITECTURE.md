@@ -37,7 +37,8 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 | `heroes` | `id`, `name`, `cls`, `lv`, `xp`, `hp` (share 0 to 1), `strain`, `quirks`, `trinkets` (2 slots, id or null), `perks` (chosen option 0 or 1 per perk tier, null until chosen), `out`, `bed` |
 | `chest` | Trinkets not being worn: id to count |
 | `keep` | Resource id to the share of its cap to keep (missing means all); the rest sells at the quay |
-| `proj` | Project id to stages built |
+| `proj` | Project id to stages built (finished only) |
+| `works` | The project stage being built, `{ id, start, end }`, or null. `finishWorks(t)` adds the stage when `end` passes, from `tick()` and each minute of `catchUp()` |
 | `gear`, `lamp`, `def` | Shared gear tiers, lamp level, defense levels |
 | `cleared`, `beacons` | Clear counts by tile id; lit beacons by tile id |
 | `runs` | Expeditions: tile, hero ids, start, end, the rolled outcome `o`, unused supplies `back`, `done` |
