@@ -28,30 +28,60 @@ const RES = {
 const BUILDINGS = [
   { id:'cottages', name:'Cottages', blurb:'Homes for the villagers who work the town. More homes, more hands.', unlock:null, max:15,
     base:{ coins:40, wood:20, stone:0 }, grow:1.55, houses:2 },
+  { id:'warehouse', name:'Warehouse', blurb:'Sheds and lofts on the quay. Every level holds 45% more of each store.', unlock:null, max:15,
+    base:{ coins:60, wood:80 }, grow:1.55 },
   { id:'harbour', name:'Harbour', blurb:'Fishers cast nets from the harbour wall.', unlock:null, max:15, slots:2,
-    base:{ coins:30, wood:15 }, grow:1.5, make:{ out:{ fish:1 }, in:{}, t:12 } },
+    base:{ coins:30, wood:15 }, grow:1.5, make:{ out:{ fish:1 }, in:{}, t:15 } },
   { id:'shore', name:'Shore yard', blurb:'Beachcombers drag the tideline for wood and whatever the sea gives up.', unlock:null, max:15, slots:2,
-    base:{ coins:30, fish:20 }, grow:1.5, make:{ out:{ wood:1 }, in:{}, t:14, bonus:['salvage', 0.04] } },
+    base:{ coins:30, fish:20 }, grow:1.5, make:{ out:{ wood:1 }, in:{}, t:17.5, bonus:['salvage', 0.04] } },
   { id:'press', name:'Oil press', blurb:'Renders fish into lamp oil for the lanterns.', unlock:null, max:15, slots:1,
-    base:{ coins:50, wood:30 }, grow:1.55, make:{ out:{ oil:1 }, in:{ fish:2 }, t:20 } },
+    base:{ coins:50, wood:30 }, grow:1.55, make:{ out:{ oil:1 }, in:{ fish:2 }, t:25 } },
   { id:'kitchen', name:'Galley kitchen', blurb:'Packs salted fish and hardtack into rations.', unlock:null, max:15, slots:1,
-    base:{ coins:50, wood:30 }, grow:1.55, make:{ out:{ ration:1 }, in:{ fish:2, wood:1 }, t:24 } },
+    base:{ coins:50, wood:30 }, grow:1.55, make:{ out:{ ration:1 }, in:{ fish:2, wood:1 }, t:30 } },
   { id:'tavern', name:'Tavern', blurb:'Warm beds speed recovery. New keepers come here looking for work.', unlock:null, max:10,
     base:{ coins:120, wood:60, fish:40 }, grow:1.8, beds:1 },
   { id:'quarry', name:'Cliff quarry', blurb:'Miners cut stone and copper from the cliffs.', unlock:'quarry_ledge', max:15, slots:2,
-    base:{ coins:80, wood:40 }, grow:1.55, make:{ out:{ stone:1 }, in:{}, t:16, bonus:['ore', 0.35] } },
+    base:{ coins:80, wood:40 }, grow:1.55, make:{ out:{ stone:1 }, in:{}, t:20, bonus:['ore', 0.35] } },
   { id:'foundry', name:'Foundry', blurb:'Smelts copper and scrap zinc into brass.', unlock:'quarry_ledge', max:15, slots:2,
-    base:{ coins:150, stone:60, wood:40 }, grow:1.6, make:{ out:{ brass:1 }, in:{ ore:2 }, t:30 } },
+    base:{ coins:150, stone:60, wood:40 }, grow:1.6, make:{ out:{ brass:1 }, in:{ ore:2 }, t:37.5 } },
   { id:'glassworks', name:'Glassworks', blurb:'Blows panes for the lamp room.', unlock:'marigold', max:15, slots:1,
-    base:{ coins:150, stone:60, wood:60 }, grow:1.6, make:{ out:{ glass:1 }, in:{ stone:3, wood:2 }, t:40 } },
+    base:{ coins:150, stone:60, wood:60 }, grow:1.6, make:{ out:{ glass:1 }, in:{ stone:3, wood:2 }, t:50 } },
   { id:'infirmary', name:'Infirmary', blurb:'Rolls bandages and keeps the wounded comfortable.', unlock:'sunken_pier', max:15, slots:1,
-    base:{ coins:100, wood:50, fish:40 }, grow:1.55, make:{ out:{ bandage:1 }, in:{ salvage:1, fish:1 }, t:30 }, beds:1 },
+    base:{ coins:100, wood:50, fish:40 }, grow:1.55, make:{ out:{ bandage:1 }, in:{ salvage:1, fish:1 }, t:37.5 }, beds:1 },
   { id:'chapel', name:'Chapel', blurb:'Quiet pews for the strained. The sister can lift a bad habit for a relic.', unlock:'drowned_chapel', max:10,
     base:{ coins:300, stone:120, glass:10 }, grow:1.8, beds:2, cure:true },
   { id:'apothecary', name:'Apothecary', blurb:'Brews calming tonics from marsh herbs.', unlock:'heron_mire', max:15, slots:1,
-    base:{ coins:250, stone:80, glass:10 }, grow:1.6, make:{ out:{ tonic:1 }, in:{ herb:2, fish:1 }, t:45 } },
+    base:{ coins:250, stone:80, glass:10 }, grow:1.6, make:{ out:{ tonic:1 }, in:{ herb:2, fish:1 }, t:56 } },
   { id:'workshop', name:'Workshop', blurb:'Forges keepers’ weapons and armour, and parts for the tower.', unlock:'signal_hut', max:12,
     base:{ coins:150, wood:80, stone:40 }, grow:1.7 },
+];
+
+// Deeper tiles are darker: each danger level past 1 burns this much more oil per room.
+const OIL_DEPTH = 0.12;
+
+// Stores and the quay. Each store holds `cap` at warehouse level 1, times `grow` for each level above.
+// Anything over the cap, or over what you chose to keep, sells to the quay trader at `quay` of its value.
+// Coins, fog essence and relics have no cap.
+const STORE = {
+  quay:0.35, grow:1.45,
+  cap:{ fish:300, wood:300, stone:250, ore:150, herb:120, salvage:120, brass:80, glass:60, oil:120, ration:60, bandage:30, tonic:20 },
+  keep:[1, 0.75, 0.5, 0.25, 0],
+};
+
+// Town projects: big, slow builds that each give a lasting bonus, in `stages`, each stage costing `mult` times the last.
+// fx keys: make (building id -> faster work), storm (storms weaker), oil (party oil use), xp, rest (recovery), quay (better price), loot,
+// power (every hero's attack and health). The keepers' fund has many stages on purpose: a sink for late coins.
+// unlock: a tile id that must be cleared first. Append new projects at the end; never rename an id.
+const PROJECTS = [
+  { id:'crane',     name:'Harbour crane',   blurb:'Hauls the nets in faster.',                 unlock:'signal_hut',            stages:5, mult:2.6, cost:{ coins:400, wood:250, stone:60 },   fx:{ make:{ harbour:0.15, shore:0.15 } } },
+  { id:'smokehouse',name:'Smokehouse',      blurb:'Cures fish for the kitchen and the press.',   unlock:'signal_hut',            stages:5, mult:2.6, cost:{ coins:500, wood:200, fish:250 },   fx:{ make:{ kitchen:0.2, press:0.2 } } },
+  { id:'trade_hall',name:'Trade hall',      blurb:'A proper counting house on the quay.',        unlock:'signal_hut',    stages:5, mult:2.6, cost:{ coins:800, stone:150, wood:150 },  fx:{ quay:0.1 } },
+  { id:'reading',   name:'Reading room',    blurb:'Old charts and logbooks for the keepers.',    unlock:'signal_hut',    stages:5, mult:2.6, cost:{ coins:900, wood:150, glass:20 },   fx:{ xp:0.12 } },
+  { id:'bathhouse', name:'Bathhouse',       blurb:'Hot water and quiet. Strain melts away.',     unlock:'quarry_ledge',  stages:5, mult:2.6, cost:{ coins:1200, stone:250, oil:80 },   fx:{ rest:0.375 } },
+  { id:'fog_bell',  name:'Fog bell',        blurb:'Rung on storm nights. The fog thins at the sound.', unlock:'drowned_chapel', stages:5, mult:2.6, cost:{ coins:2500, brass:60, stone:200 }, fx:{ storm:0.08 } },
+  { id:'lens_shop', name:'Lens grinder',    blurb:'Better lantern glass for the parties.',       unlock:'marigold',      stages:5, mult:2.6, cost:{ coins:2000, glass:50, brass:30 },  fx:{ oil:0.1 } },
+  { id:'cartography',name:'Chart room',     blurb:'Marks where the good salvage lies.',          unlock:'tidal_crypt',   stages:5, mult:2.6, cost:{ coins:6000, brass:120, glass:80, essence:10 }, fx:{ loot:0.12 } },
+  { id:'keepers_fund', name:'Keepers’ fund', blurb:'Pensions, better boots and a doctor on call. It never quite runs out of uses.', unlock:'drowned_chapel', stages:60, mult:1.45, cost:{ coins:5000 }, fx:{ power:0.015 } },
 ];
 
 // Hero classes. Front line takes the hits, back line deals them. perk is applied by the engine.
@@ -154,7 +184,7 @@ const TILES = [
 // The lighthouse lamp. reach = how many rows of the chart the beam opens (beacons open 2 rows around themselves).
 const LAMP = [
   { name:'Oil lamp',          reach:1, cost:{} },
-  { name:'Brass burner',      reach:2, cost:{ coins:200, wood:120, oil:30 } },
+  { name:'Brass burner',      reach:2, cost:{ coins:150, wood:100, oil:20 } },
   { name:'Polished reflector',reach:3, cost:{ coins:800, brass:20, glass:10, oil:60 } },
   { name:'First-order lens',  reach:4, cost:{ coins:2500, brass:50, glass:40, essence:10 } },
   { name:'Clockwork rotator', reach:5, cost:{ coins:7000, brass:120, glass:80, essence:30, relic:2 } },

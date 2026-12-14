@@ -4,6 +4,7 @@ What changed in each release, newest first. Add a line under **Unreleased** in t
 
 ## Unreleased
 
+- **Economy pass.** Stores now have caps, and a new Warehouse raises them. When a store is full, or over what you chose to keep (tap a store), the quay trader buys the extra at 35% on his own, so nothing is wasted and coins flow in steadily. New town projects (8, five stages each, from the Old Signal Hut onward) give lasting bonuses, and the Keepers' fund is a 60-stage coin sink that makes every hero a little stronger. Town work is 20% slower, deeper tiles burn more oil per room, and the Brass burner is cheaper. Existing big piles sell to the quay the first time the game runs.
 - **Perk choices.** At levels 5, 10 and 20 every hero picks one of two class perks on their sheet (36 in all). Switching later costs coins. Heroes with a pick waiting show "Perk ready" and the Party tab gets a dot.
 - **Where coins come from.** Tap the coin counter at the top for a coins sheet: every source (selling stores, expeditions, the keeper's log, storms, spare trinkets) and quick-sell buttons for your fullest stores.
 - **Trinkets.** 18 trinkets to find and equip, 2 slots per hero. Cleared runs sometimes bring one home, and each guardian gives up its own storied trinket. Most rare ones carry a catch. Equip and swap on the hero sheet; the Party screen has a trinket chest where spares sell. The planner shows who wears what. Party tab gets a dot when a trinket is waiting for an empty slot.

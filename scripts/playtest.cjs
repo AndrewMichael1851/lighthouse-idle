@@ -28,8 +28,13 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
         B.render(); }
       // sell surplus raw goods, keeping a working stock
       for (const [k, keep] of [['fish', 3000], ['wood', 3000], ['salvage', 500], ['herb', 400], ['stone', 3000]]) { const n = Math.floor((B.S().res[k] || 0) - keep); if (n > 50) { B.S().res[k] -= n; B.S().res.coins += n * ({ fish:2, wood:2, salvage:8, herb:6, stone:3 })[k]; } }
+      // the lamp first: reach opens the chart
+      nav('lamp'); { const lb0 = document.querySelector('[data-lamp]'); if (lb0 && !lb0.disabled) click(lb0); } nav('town');
       for (let g = 0; g < 10; g++) { const bt = $$('[data-build]').find(x => !x.disabled); if (!bt) break; click(bt); }
       for (const bt of $$('[data-gear]')) if (!bt.disabled) click(bt);
+      for (const bt of $$('[data-proj]')) if (!bt.disabled) click(bt);
+      // heroes: take the first perk on offer and wear any trinket in the chest
+      { const S3 = B.S(), PL = eval('PERK_LEVELS'); for (const h of S3.heroes) { if (h.out) continue; PL.forEach((lv, i) => { if (h.lv >= lv && h.perks[i] == null) h.perks[i] = 0; }); for (let i = 0; i < 2; i++) if (!h.trinkets[i]) { const t = Object.keys(S3.chest)[0]; if (t) { h.trinkets[i] = t; S3.chest[t]--; if (!S3.chest[t]) delete S3.chest[t]; } } } }
       nav('lamp');
       const lb = document.querySelector('[data-lamp]'); if (lb && !lb.disabled) click(lb);
       for (const bt of $$('[data-def]')) if (!bt.disabled) click(bt);
@@ -46,7 +51,7 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
         let best = null;
         for (const t of TL) {
           if (!B.openTile(t.id) || S2.runs.some(r => !r.done && r.tile === t.id)) continue;
-          const sup = { oil:Math.min(S2.res.oil || 0, t.rooms), ration:Math.min(S2.res.ration || 0, t.rooms > 4 ? ready.length : 0), bandage:Math.min(S2.res.bandage || 0, 2), tonic:Math.min(S2.res.tonic || 0, t.d >= 5 ? 2 : 0) };
+          const sup = { oil:Math.min(S2.res.oil || 0, Math.ceil(t.rooms * (1 + 0.12 * (t.d - 1)))), ration:Math.min(S2.res.ration || 0, t.rooms > 4 ? ready.length : 0), bandage:Math.min(S2.res.bandage || 0, 2), tonic:Math.min(S2.res.tonic || 0, t.d >= 5 ? 2 : 0) };
           const o = B.odds(t.id, ready, sup), cl = S2.cleared[t.id];
           const score = !cl && o.win >= 0.55 ? 100 + t.d : cl && o.win >= 0.8 ? t.d : -1;
           if (score > 0 && (!best || score > best.score)) best = { id:t.id, sup, score, o };
@@ -64,7 +69,7 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
       await new Promise(r => setTimeout(r, 0));
     }
     const S = B.S();
-    return { marks, end:{ cleared:Object.keys(S.cleared).length, lamp:S.lamp, goal:S.goal, heroes:S.heroes.map(h => `${h.cls}${h.lv}:${Math.round(h.strain)}:${h.quirks.length}`).join(' '), res:Object.fromEntries(Object.entries(S.res).map(([k, v]) => [k, Math.round(v)])), b:Object.fromEntries(Object.entries(S.b).map(([k, v]) => [k, v.lv + '/' + v.w])), gear:S.gear, def:S.def, pop:S.pop, storms:S.storm } };
+    return { marks, end:{ cleared:Object.keys(S.cleared).length, lamp:S.lamp, goal:S.goal, heroes:S.heroes.map(h => `${h.cls}${h.lv}:${Math.round(h.strain)}:${h.quirks.length}`).join(' '), res:Object.fromEntries(Object.entries(S.res).map(([k, v]) => [k, Math.round(v)])), b:Object.fromEntries(Object.entries(S.b).map(([k, v]) => [k, v.lv + '/' + v.w])), gear:S.gear, def:S.def, proj:S.proj, quay:Math.round(S.st.quay || 0), pop:S.pop, storms:S.storm } };
   }, { DAYS, CHECK });
   console.log(JSON.stringify(out, null, 1));
   if (process.argv[4]) { for (const t of ['map', 'party', 'town', 'lamp']) { await p.evaluate(k => { const c = document.querySelector('#sheet [data-close]'); if (c && !document.querySelector('#sheet').hidden) c.click(); document.querySelector(`#nav [data-nav="${k}"]`).click(); document.querySelector('#main').scrollTop = 0; }, t); await p.waitForTimeout(300); await p.screenshot({ path: `/tmp/m-${t}.png` }); }

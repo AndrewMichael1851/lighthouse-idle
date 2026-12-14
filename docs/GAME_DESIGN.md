@@ -33,6 +33,7 @@ Villagers arrive one every 3 minutes until the cottages are full (3 plus 2 per c
 | Building | Makes | Opens with |
 |---|---|---|
 | Cottages | Room for villagers | Start |
+| Warehouse | Bigger stores: every level holds 45% more of each | Start |
 | Harbour | Fish | Start |
 | Shore yard | Driftwood, sometimes salvage | Start |
 | Oil press | Lamp oil from fish | Start |
@@ -46,7 +47,20 @@ Villagers arrive one every 3 minutes until the cottages are full (3 plus 2 per c
 | Apothecary | Calming tonics from marsh herbs | Heron Mire |
 | Workshop | Hero weapons and armour, cannons and sea wall | Old Signal Hut |
 
-Anything in stores can be sold to the trader for coins (tap it on the Town screen).
+## Stores, the quay and coins
+
+Production is meant to outrun what parties use, and the extra turns into coins instead of piling up:
+
+- **Caps.** Each store holds a set amount (300 fish, 120 lamp oil, 80 brass and so on at warehouse level 1, times 1.45 a warehouse level). Coins, fog essence and relics have no cap.
+- **The quay.** Anything over the cap, or over what the player chose to keep (all, 75%, 50%, 25% or none, set by tapping a store), sells to the quay trader on its own at 35% of its price. Selling by hand pays full price. Nothing is ever wasted.
+- **Coins come from** the quay, selling by hand, expedition finds and first-clear bonuses, keeper's log rewards, storm nights and spare trinkets. The coin counter in the top bar opens a sheet that says so.
+- **Coins go to** buildings, the warehouse, gear, the lamp, defenses, recruits, perk switches and town projects.
+
+## Town projects
+
+Big, slow builds with lasting bonuses, five stages each, every stage 2.6 times the cost of the last: Harbour crane (harbour and shore yard faster), Smokehouse (kitchen and press faster), Trade hall (better quay price), Reading room (experience), Bathhouse (recovery), Fog bell (storms weaker), Lens grinder (less oil on runs) and Chart room (more loot). The Keepers' fund is the late coin sink: 60 stages of coins only, each making every hero 1.5% stronger, each 1.45 times the last.
+
+Deeper tiles are darker: oil burned per room grows 12% per danger level past 1, so supplies matter more the further out a party goes.
 
 ## Heroes
 
@@ -113,13 +127,13 @@ Measured with `scripts/playtest.cjs`, a bot that checks in every 1 or 2 game hou
 | Checking in every 2 hours | Reached |
 |---|---|
 | First beacon | about 12 hours |
-| 20 tiles | about 2 days |
-| Second beacon | about 2 days |
+| 20 tiles | about 40 hours |
+| Second beacon | about 2.5 days |
 | 30 tiles | about 3 days |
-| Third beacon | about 10 days |
+| Third beacon | about 6 days |
 | Deepest 4 tiles | past two weeks |
 
-A real player checking in a few times a day will be slower. Known gaps for later balance passes: coins, oil and glass pile up late with few sinks, and essence is the late bottleneck.
+A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, picks perks and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). Essence is still the late bottleneck.
 
 ## Offline progress
 
@@ -139,6 +153,7 @@ Ideas that fit the pillars, roughly in order. None are promised.
 
 | Date | Decision |
 |---|---|
+| 2026-12-14 | Economy pass (Andrew picked all four): store caps with a warehouse, the quay buys overflow at 35%, keep settings, town projects with a coin-only Keepers' fund, town work 20% slower, deeper tiles burn more oil. |
 | 2026-12-14 | Class perk choices at levels 5, 10, 20 (two per tier, switchable for coins). |
 | 2026-12-14 | Per-hero loot: trinkets, 2 slots per hero, most with a catch, storied ones from guardians. Class perk choices at levels 5, 10 and 20 come next. (Andrew picked "both, trinkets first".) |
 | 2026-12-13 | Setting: clockwork lighthouse town on a stormy coast (steampunk meets cozy seaside). |
