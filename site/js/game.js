@@ -549,7 +549,7 @@ function runPanel(r) {
     ${hs.map((h, i) => `<g class="${back ? '' : 'bw-step'} fig" style="animation-delay: -${i * 150}ms"><circle cx="${120 + i * 20}" cy="24" r="3.5"/><path d="M${116 + i * 20} 40v-10a4 4 0 0 1 8 0v10z"/></g>`).join('')}
     <rect x="143" y="25" width="3" height="4" class="f-lamp bw-flicker"/></svg>
     <div class="row"><span class="bw-label">Rooms</span>${bar(seen.length / t.rooms * 100, 'solid', 'Rooms done', ` data-run="${r.id}"`)}<span class="bw-stat"><small>${seen.length}/${t.rooms}</small></span></div>
-    <ul class="bw-log">${last.length ? last.map(e => e.lines.slice(0, 1).map(([c, l]) => `<li><span class="bw-label">Room ${e.room}</span><span class="${c}">${esc(l)}</span></li>`).join('')).join('') : '<li><span class="bw-label">Setting out</span><span>The fog closed behind them.</span></li>'}</ul>
+    <ul class="bw-log">${last.length ? last.map(e => e.lines.slice(0, 1).map(([c, l]) => `<li><span class="bw-label">Room ${e.room}</span><span class="${c}">${esc(l)}</span></li>`).join('')).join('') : '<li><span class="bw-label">Start</span><span>The fog closed behind them.</span></li>'}</ul>
     ${back ? `<button class="bw-btn primary wide" data-collect="${r.id}">Welcome them home</button>` : `<div class="bw-meta"><span>${hs.map(h => esc(h.name.split(' ')[0])).join(', ')}</span><span>${Math.round(el / total * 100)}% of the way</span></div>`}</div>`;
 }
 function pMap() {
@@ -694,10 +694,16 @@ function planSheet(s) {
   s.sel = s.sel.filter(id => avail.some(h => h.id === id));
   const sel = s.sel.map(heroById);
   const need = Math.ceil(t.rooms * (sel.some(h => h.cls === 'lamplighter') ? 0.7 : 1));
-  let h = `<h2 class="bw-title">${esc(t.name)}</h2><p class="small dim">Pick up to 4 heroes and what they carry.</p>`;
-  h += `<div class="picks">${avail.map(x => `<button class="pickh${s.sel.includes(x.id) ? ' on' : ''}" data-pick="${x.id}" aria-pressed="${s.sel.includes(x.id)}">${portrait(x)}<span>${esc(x.name.split(' ')[0])}</span>${bar(x.strain, strainCls(x.strain), x.name + ' strain')}</button>`).join('') || '<p class="small dim">Everyone is out.</p>'}</div>`;
-  h += `<div class="sup">${['oil', 'ration', 'bandage', 'tonic'].map(k => `<div class="row between"><span class="small">${resIc(k)} ${esc(RES[k].name)} <span class="dim">(${fmt(have(k))})</span></span><span class="stepper"><button class="bw-btn" data-sup="${k}:-1" aria-label="Less ${esc(RES[k].name)}">−</button><b>${s.sup[k]}</b><button class="bw-btn" data-sup="${k}:1" aria-label="More ${esc(RES[k].name)}">+</button></span></div>`).join('')}
-    <p class="small dim">About ${need} oil keeps the lantern lit the whole way. In the dark, strain climbs fast.</p></div>`;
+  const T = TYPES[t.type];
+  let h = `<h2 class="bw-title">${esc(t.name)}</h2><p class="small dim">${T.name} · danger ${t.d} · ${t.rooms} rooms · brings back ${Object.keys(T.loot).map(k => esc(RES[k].name.toLowerCase())).join(', ')}${t.boss ? ', fog essence and relics' : ''}.</p>`;
+  h += heading('Who goes') + `<p class="small dim">Pick up to 4. Tap again to leave someone home.</p>`;
+  h += `<div class="picks">${avail.map(x => `<button class="pickh${s.sel.includes(x.id) ? ' on' : ''}" data-pick="${x.id}" aria-pressed="${s.sel.includes(x.id)}">${portrait(x)}<span>${esc(x.name.split(' ')[0])}</span><small class="dim">${esc(CLASSES[x.cls].name)} ${x.lv}</small><small class="bw-label">${CLASSES[x.cls].line === 'front' ? 'Front' : 'Back'}</small>${bar(x.strain, strainCls(x.strain), x.name + ' strain')}<small class="dim">${strainWord(x.strain)}</small></button>`).join('') || '<p class="small dim">Everyone is out.</p>'}</div>`;
+  if (sel.length) h += partyPanel(sel);
+  const camps = Math.max(0, t.rooms - 2) * 0.2;
+  const hint = { oil:`Bring about ${need} for the whole way.`, ration:`About ${Math.max(1, Math.round(camps * Math.max(1, sel.length)))} for ${camps < 0.5 ? 'a possible camp' : 'the camps you may find'}.`, bandage:t.d >= 3 || t.boss ? 'Worth 1 or 2 here.' : 'Rarely needed this close.', tonic:t.d >= 5 || t.boss ? 'Worth 2 here.' : 'Only for long or deep runs.' };
+  h += heading('What they carry') + `<div class="sup">${['oil', 'ration', 'bandage', 'tonic'].map(k => `<div class="supply"><div class="row between"><span class="small">${resIc(k)} ${esc(RES[k].name)} <span class="dim">(${fmt(have(k))})</span></span><span class="stepper"><button class="bw-btn" data-sup="${k}:-1" aria-label="Less ${esc(RES[k].name)}">−</button><b>${s.sup[k]}</b><button class="bw-btn" data-sup="${k}:1" aria-label="More ${esc(RES[k].name)}">+</button></span></div>
+      <p class="small dim">${esc(RES[k].use)} <span class="${k === 'oil' && s.sup.oil < need ? 'bad' : 'warnc'}">${esc(hint[k])}</span></p></div>`).join('')}
+    <p class="small dim">Whatever they don't use comes home.</p></div>`;
   if (sel.length) {
     const o = odds(t, s.sel, s.sup, RETREAT[S.retreat]);
     const word = o.win >= 0.85 ? ['goodc', 'Very likely to clear it'] : o.win >= 0.6 ? ['', 'Likely to clear it'] : o.win >= 0.3 ? ['warnc', 'Risky'] : ['bad', 'Very risky'];
@@ -706,10 +712,24 @@ function planSheet(s) {
   h += `<button class="bw-btn primary wide" data-send ${sel.length && s.sel.length <= 4 ? '' : 'disabled'}>Send the party</button>`;
   return h;
 }
+// The party at a glance: who covers which job, what's missing, and the shared gear.
+function partyPanel(sel) {
+  const has = c => sel.some(h => h.cls === c), front = sel.filter(h => CLASSES[h.cls].line === 'front').length;
+  const perks = [...new Set(sel.map(h => h.cls))].map(c => `<span class="bw-chip good">${esc(CLASSES[c].name)}: ${esc(CLASSES[c].perk.replace(/\.$/, ''))}</span>`);
+  const party = sel.flatMap(h => h.quirks.filter(q => QUIRKS[q].party).map(q => `<span class="bw-chip ${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</span>`));
+  const gaps = [];
+  if (!front) gaps.push('No front line: every blow can land on your back line.');
+  if (!has('lamplighter')) gaps.push('No lamplighter: the lantern burns full oil.');
+  if (!has('chaplain')) gaps.push('No chaplain: strain builds at full speed.');
+  const g = Object.entries(GEAR).map(([k, x]) => `${x.tiers[S.gear[k]].name} ${x.name.toLowerCase()}`).join(', ');
+  return `<div class="bw-panel"><span class="bw-label">The party</span><div class="row wrap">${perks.join('')}${party.join('')}</div>
+    ${gaps.map(t => `<p class="small warnc">${esc(t)}</p>`).join('')}
+    <p class="small dim">Shared gear: ${esc(g)}. Better gear comes from the Workshop in town.</p></div>`;
+}
 function heroSheet(h) {
   const c = CLASSES[h.cls];
-  let s = `<div class="row">${portrait(h)}<div><h2 class="bw-title">${esc(h.name)}</h2><p class="small dim">${c.name}, level ${h.lv} · ${c.line} line</p></div></div>
-    <p class="small"><i>${esc(c.blurb)}</i> ${esc(c.perk)}</p>
+  let s = `<div class="row">${portrait(h)}<div><h2 class="bw-title">${esc(h.name)}</h2><p class="small dim">${c.name}, level ${h.lv} · ${LINES[c.line].name.toLowerCase()}</p></div></div>
+    <p class="small"><i>${esc(c.blurb)}</i></p><p class="small"><span class="bw-chip good">${esc(c.perk.replace(/\.$/, ''))}</span> ${esc(LINES[c.line].text)}</p>
     <div class="row"><span class="bw-label">Level</span>${bar(h.lv >= MAX_LV ? 100 : h.xp / xpNeed(h.lv) * 100, 'solid', 'Experience')}<span class="bw-stat"><small>${h.lv >= MAX_LV ? 'Max' : `${fmt(h.xp)}/${fmt(xpNeed(h.lv))}`}</small></span></div>
     <div class="row"><span class="bw-label">Strain</span>${bar(h.strain, strainCls(h.strain), 'Strain')}<span class="bw-stat"><small>${Math.round(h.strain)}</small></span></div>
     <p class="small">Attack ${atk(h).toFixed(1)} · health ${Math.round(maxHp(h))}${h.hp < 0.99 ? ` (${Math.round(h.hp * 100)}%)` : ''} · power ${power(h)}</p>`;
