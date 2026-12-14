@@ -35,7 +35,7 @@ const foeDmg = d => 3.2 * 1.42 ** (d - 1);
 
 // ---------- state ----------
 const KEY = 'brasswick-save-v2';
-function hero(id, name, cls, quirks, lv = 1) { return { id, name, cls, lv, xp:0, hp:1, strain:0, quirks:quirks || [], out:false }; }
+function hero(id, name, cls, quirks, lv = 1) { return { id, name, cls, lv, xp:0, hp:1, strain:0, quirks:quirks || [], trinkets:[null, null], out:false }; }
 function fresh() {
   const b = {};
   for (const x of BUILDINGS) b[x.id] = { lv:x.unlock ? 0 : 1, w:0, acc:0 };
@@ -47,12 +47,12 @@ function fresh() {
     gear:{ weapon:0, armour:0 }, lamp:0, cleared:{}, beacons:{}, runs:[], runId:1,
     recruits:[], recruitAt:0, def:{ cannons:0, walls:0 },
     storm:{ next:0, count:0, held:0, sim:null, last:null }, damaged:{},
-    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0 } };
+    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0 }, chest:{} };
 }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || S.v !== 2) S = fresh();
-else { const f = fresh(); for (const k in f) if (S[k] === undefined) S[k] = f[k]; for (const x of BUILDINGS) if (!S.b[x.id]) S.b[x.id] = f.b[x.id]; }
+else { const f = fresh(); for (const k in f) if (S[k] === undefined) S[k] = f[k]; for (const x of BUILDINGS) if (!S.b[x.id]) S.b[x.id] = f.b[x.id]; for (const h of S.heroes) if (!h.trinkets) h.trinkets = [null, null]; }
 function save() { S.last = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 const have = id => S.res[id] || 0;
@@ -142,7 +142,8 @@ function recover(ms) {
 }
 
 // ---------- heroes ----------
-const qOf = h => h.quirks.map(q => QUIRKS[q]).filter(Boolean);
+// Quirks and trinkets share effect keys, so every modifier reads both.
+const qOf = h => [...h.quirks.map(q => QUIRKS[q]), ...(h.trinkets || []).map(t => t && TRINKETS[t])].filter(Boolean);
 function qMod(h, key, type) { let m = 0; for (const q of qOf(h)) if (q[key] && (!q.where || q.where.includes(type))) m += q[key]; return m; }
 function partyMod(hs, key, type) { let m = 0; for (const h of hs) for (const q of qOf(h)) if (q.party && q[key] && (!q.where || q.where.includes(type))) m += q[key]; return m; }
 const lvMult = h => 1.09 ** (h.lv - 1);
@@ -231,7 +232,7 @@ function simRun(tile, ids, sup, retreatAt, seed) {
         if (ehp <= 0) break;
         const front = fighters.filter(x => CLASSES[x.h.cls].line === 'front');
         const tgt = front.length && r() < 0.7 ? pick(r, front) : pick(r, fighters);
-        tgt.hp -= edmg * (0.8 + r() * 0.4) * warden;
+        tgt.hp -= edmg * (0.8 + r() * 0.4) * warden * Math.max(0.5, 1 + qMod(tgt.h, 'guard', tile.type));
         if (tgt.hp <= 0) { tgt.hp = 0; tgt.down = true; addStrain(tgt, 15); lines.push(['bad', `${tgt.h.name.split(' ')[0]} was knocked down.`]); }
       }
       const name = k === 'boss' ? tile.boss : pick(r, ['something with too many teeth', 'drowned things', 'a shape in the fog', 'eyes in the dark', 'grasping weed', 'pale crabs the size of dogs']);
@@ -283,9 +284,22 @@ function simRun(tile, ids, sup, retreatAt, seed) {
   }
   if (done && !cleared(tile.id)) { roll('coins', 30 * d ** 1.5); for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 3); }
   for (const k in used) used[k] = Math.ceil(used[k]);
-  return { done, back, events, loot, used, quirks,
+  const trinket = done ? rollTrinket(tile, r) : null;
+  return { done, back, events, loot, used, quirks, trinket,
     heroes:Object.fromEntries(hs.map(x => [x.id, { strain:Math.round(x.strain), hp:clamp(x.hp / x.max, 0.1, 1), xp:x.xp }])) };
 }
+// A cleared run may bring a trinket home. A guardian always gives up its own the first time.
+function rollTrinket(tile, r) {
+  const own = Object.keys(TRINKETS).find(k => TRINKETS[k].boss === tile.id);
+  if (own && (!cleared(tile.id) || r() < TRINKET_DROP.bossAgain)) return own;
+  if (r() >= Math.min(TRINKET_DROP.max, TRINKET_DROP.base + TRINKET_DROP.perD * tile.d)) return null;
+  const pool = Object.keys(TRINKETS).filter(k => !TRINKETS[k].boss && (TRINKETS[k].rank < 2 || tile.d >= 3));
+  const w = pool.map(k => (TRINKETS[k].rank === 1 ? 7 : 3) * (TRINKETS[k].where && TRINKETS[k].where.includes(tile.type) ? 2 : 1));
+  let x = r() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < pool.length; i++) if ((x -= w[i]) < 0) return pool[i];
+  return pool[pool.length - 1];
+}
+const chestAdd = (id, n = 1) => { S.chest[id] = (S.chest[id] || 0) + n; if (S.chest[id] <= 0) delete S.chest[id]; };
 function odds(tile, ids, sup, retreatAt) {
   let win = 0, strain = 0; const n = 40;
   for (let i = 0; i < n; i++) { const o = simRun(tile, ids, sup, retreatAt, 1000 + i * 7919); if (o.done) win++; strain += Object.values(o.heroes).reduce((s, h) => s + h.strain, 0) / ids.length; }
@@ -318,6 +332,7 @@ function collect(run) {
     if (gainXp(h, r.xp)) ups.push(`${h.name} reached level ${h.lv}.`);
     if (o.quirks[id] && !h.quirks.includes(o.quirks[id])) h.quirks.push(o.quirks[id]);
   }
+  if (o.trinket && TRINKETS[o.trinket]) chestAdd(o.trinket);
   if (o.done) S.cleared[run.tile] = (S.cleared[run.tile] || 0) + 1;
   S.st.collected++; S.st.rooms += o.events.length;
   let beacon = false;
@@ -577,10 +592,11 @@ function pMap() {
   html += `</div><p class="small dim center">The lamp lights ${reachRows()} ${reachRows() === 1 ? 'row' : 'rows'} of the chart. Beacons light the tiles around them.</p>`;
   return html;
 }
+const wearing = h => (h.trinkets || []).filter(Boolean);
 function heroRow(h, extra = '') {
   const status = h.out ? '<span class="bw-tag ok">Out</span>' : h.strain >= 75 ? '<span class="bw-tag">Shaken</span>' : h.bed ? `<span class="bw-tag ok">${h.bed === 'chapel' ? 'At prayer' : 'Resting'}</span>` : '';
   return `<button class="bw-panel bw-hero herobtn" data-hero="${h.id}" ${extra}>${portrait(h)}<div class="bw-hero-body"><div class="bw-hero-name"><b>${esc(h.name)}</b><span>${CLASSES[h.cls].name} ${h.lv}</span>${status}</div>
-    ${bar(h.strain, strainCls(h.strain), `${h.name} strain`)}<div class="bw-meta"><span>${strainWord(h.strain)} ${Math.round(h.strain)}${h.hp < 0.99 ? ` · health ${Math.round(h.hp * 100)}%` : ''}</span><span class="q">${h.quirks.map(q => `<i class="${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</i>`).join(', ')}</span></div></div></button>`;
+    ${bar(h.strain, strainCls(h.strain), `${h.name} strain`)}<div class="bw-meta"><span>${strainWord(h.strain)} ${Math.round(h.strain)}${h.hp < 0.99 ? ` · health ${Math.round(h.hp * 100)}%` : ''}</span><span class="q">${h.quirks.map(q => `<i class="${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</i>`).join(', ')}</span></div>${wearing(h).length ? `<div class="bw-meta"><span>Wears ${wearing(h).map(t => esc(TRINKETS[t].name)).join(', ')}</span></div>` : ''}</div></button>`;
 }
 function pParty() {
   const bd = beds().length;
@@ -591,7 +607,7 @@ function pParty() {
     <div class="bw-meta"><span>${esc(CLASSES[r.cls].perk)}</span></div><div class="bw-meta"><span class="q">${r.quirks.map(q => `<i class="${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</i>`).join(', ') || 'No quirks yet'}</span></div></div>
     <button class="bw-btn" data-hire="${i}" ${S.heroes.length < rosterCap() && have('coins') >= recruitCost() ? '' : 'disabled'}>Hire ${fmt(recruitCost())}</button></div>`).join('') : '<p class="small dim">Nobody at the bar right now.</p>';
   if (S.heroes.length >= rosterCap()) html += '<p class="small dim">The roster is full. A bigger tavern makes room for more.</p>';
-  return html;
+  return html + chestPanel();
 }
 function buildingCard(b) {
   const st = S.b[b.id];
@@ -716,7 +732,7 @@ function planSheet(s) {
 function partyPanel(sel) {
   const has = c => sel.some(h => h.cls === c), front = sel.filter(h => CLASSES[h.cls].line === 'front').length;
   const perks = [...new Set(sel.map(h => h.cls))].map(c => `<span class="bw-chip good">${esc(CLASSES[c].name)}: ${esc(CLASSES[c].perk.replace(/\.$/, ''))}</span>`);
-  const party = sel.flatMap(h => h.quirks.filter(q => QUIRKS[q].party).map(q => `<span class="bw-chip ${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</span>`));
+  const party = sel.flatMap(h => h.quirks.filter(q => QUIRKS[q].party).map(q => `<span class="bw-chip ${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</span>`).concat(wearing(h).map(trinketChip)));
   const gaps = [];
   if (!front) gaps.push('No front line: every blow can land on your back line.');
   if (!has('lamplighter')) gaps.push('No lamplighter: the lantern burns full oil.');
@@ -734,14 +750,32 @@ function heroSheet(h) {
     <div class="row"><span class="bw-label">Strain</span>${bar(h.strain, strainCls(h.strain), 'Strain')}<span class="bw-stat"><small>${Math.round(h.strain)}</small></span></div>
     <p class="small">Attack ${atk(h).toFixed(1)} · health ${Math.round(maxHp(h))}${h.hp < 0.99 ? ` (${Math.round(h.hp * 100)}%)` : ''} · power ${power(h)}</p>`;
   s += h.quirks.length ? `<ul class="qlist">${h.quirks.map(q => { const Q = QUIRKS[q]; return `<li><span class="bw-chip ${Q.good ? 'good' : 'bad'}">${esc(Q.name)}</span><span class="small dim">${quirkText(Q)}</span>${!Q.good && S.b.chapel.lv ? `<button class="bw-btn" data-cure="${h.id}:${q}" ${have('relic') >= 1 && !h.out ? '' : 'disabled'}>Lift (1 relic)</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="small dim">No quirks yet. The fog will give them some.</p>';
+  s += trinketSlots(h);
   if (!h.out && S.heroes.length > 1) s += `<button class="bw-btn wide" data-dismiss="${h.id}">Let ${esc(h.name.split(' ')[0])} go</button>`;
   return s;
 }
 function quirkText(Q) {
   const p = []; const pc = v => `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%`;
   if (Q.atk) p.push(`${pc(Q.atk)} attack`); if (Q.hp) p.push(`${pc(Q.hp)} health`); if (Q.strain) p.push(`${pc(Q.strain)} strain${Q.party ? ' for the party' : ''}`);
-  if (Q.loot) p.push(`${pc(Q.loot)} loot`); if (Q.oil) p.push(`${pc(Q.oil)} oil use`); if (Q.xp) p.push(`${pc(Q.xp)} experience`);
+  if (Q.loot) p.push(`${pc(Q.loot)} loot`); if (Q.oil) p.push(`${pc(Q.oil)} oil use${Q.party ? ' for the party' : ''}`); if (Q.xp) p.push(`${pc(Q.xp)} experience`); if (Q.guard) p.push(`${pc(Q.guard)} damage taken`);
   return p.join(', ') + (Q.where ? ` in ${Q.where.map(w => TYPES[w].name.toLowerCase() + 's').join(' and ')}` : '');
+}
+const RANKS = ['', 'Common', 'Rare', 'Storied'];
+const trinketChip = id => `<span class="bw-chip bw-rank-${TRINKETS[id].rank}">${esc(TRINKETS[id].name)}</span>`;
+function trinketSlots(h) {
+  const T = (id, i) => `<li>${trinketChip(id)}<span class="small dim">${quirkText(TRINKETS[id])}</span>${h.out ? '' : `<button class="bw-btn" data-unequip="${h.id}:${i}">Take off</button>`}</li>`;
+  let s = heading('Trinkets') + `<ul class="qlist">${h.trinkets.map((id, i) => id ? T(id, i) : `<li><span class="bw-chip">Empty</span><span class="small dim">${h.out ? 'Out in the fog.' : Object.keys(S.chest).length ? 'Pick one from the chest below.' : 'Trinkets turn up on cleared runs.'}</span></li>`).join('')}</ul>`;
+  const bag = Object.keys(S.chest);
+  if (!h.out && bag.length && h.trinkets.includes(null)) s += `<ul class="qlist">${bag.map(id => `<li>${trinketChip(id)}<span class="small dim">${quirkText(TRINKETS[id])}${S.chest[id] > 1 ? ` · ${S.chest[id]} in the chest` : ''}</span><button class="bw-btn" data-equip="${h.id}:${id}">Give</button></li>`).join('')}</ul>`;
+  else if (!h.out && bag.length) s += '<p class="small dim">Both slots are full. Take one off to swap.</p>';
+  return s;
+}
+function chestPanel() {
+  const bag = Object.keys(S.chest);
+  if (!bag.length) return heading('Trinket chest') + '<p class="small dim">Empty. Cleared runs sometimes bring a trinket home, and every guardian guards one. Each hero wears two.</p>';
+  return heading('Trinket chest') + `<p class="small dim">Tap a hero to give one. Spares sell to the trader.</p>` + bag.map(id => { const t = TRINKETS[id];
+    return `<div class="bw-panel"><div class="row between">${trinketChip(id)}<span class="bw-label">${RANKS[t.rank]}${S.chest[id] > 1 ? ` · ${S.chest[id]}` : ''}</span></div><p class="small">${quirkText(t)}</p><p class="small dim"><i>${esc(t.text)}</i></p>
+      <div class="row between"><span class="small dim">Sells for ${fmt(t.val)} coins</span><button class="bw-btn" data-sellt="${id}">Sell one</button></div></div>`; }).join('');
 }
 function reportSheet(res) {
   const { run, first, beacon, ups } = res, t = TM[run.tile], o = run.o;
@@ -753,6 +787,7 @@ function reportSheet(res) {
   if (loot.length) h += `<div class="cost reward">${loot.map(([k, n]) => `<span>${resIc(k)}+${fmt(n)}</span>`).join('')}</div>`;
   const q = Object.entries(o.quirks);
   for (const [id, k] of q) { const x = heroById(+id); if (x) h += `<p class="small">${esc(x.name.split(' ')[0])} came back <span class="bw-chip ${QUIRKS[k].good ? 'good' : 'bad'}">${esc(QUIRKS[k].name)}</span></p>`; }
+  if (o.trinket && TRINKETS[o.trinket]) { const t = TRINKETS[o.trinket]; h += `<div class="bw-panel found"><span class="bw-label">Found a trinket · ${RANKS[t.rank]}</span>${trinketChip(o.trinket)}<p class="small">${quirkText(t)}</p><p class="small dim"><i>${esc(t.text)}</i></p></div>`; }
   for (const u of ups) h += `<p class="small goodc">${esc(u)}</p>`;
   if (first && t.unlock) h += `<p class="small goodc">Opened: ${esc(t.unlock)}.</p>`;
   return h + '<button class="bw-btn primary wide" data-close>Carry on</button>';
@@ -820,7 +855,8 @@ function render() {
   $('#nav [data-nav="map"]').classList.toggle('ping', back > 0 || ready);
   const town = BUILDINGS.some(b => unlocked(b) && !S.b[b.id].lv && canPay(buildCost(b.id)));
   $('#nav [data-nav="town"]').classList.toggle('ping', idle() > 0 || town);
-  $('#nav [data-nav="party"]').classList.toggle('ping', S.recruits.length > 0 && S.heroes.length < rosterCap() && have('coins') >= recruitCost());
+  const gift = Object.keys(S.chest).length > 0 && S.heroes.some(h => !h.out && h.trinkets.includes(null));
+  $('#nav [data-nav="party"]').classList.toggle('ping', gift || (S.recruits.length > 0 && S.heroes.length < rosterCap() && have('coins') >= recruitCost()));
   $('#nav [data-nav="lamp"]').classList.toggle('ping', !!(LAMP[S.lamp + 1] && canPay(LAMP[S.lamp + 1].cost)) || !!S.storm.sim);
   $('#next').innerHTML = nextUp();
   $('#st-coins').textContent = fmt(have('coins'));
@@ -871,8 +907,11 @@ document.addEventListener('click', e => {
   else if ('collectall' in d) { flashAt(); let last = null; for (const r of S.runs.filter(x => !x.done && now() >= x.end)) last = collect(r) || last; save(); if (last) openSheet({ k:'report', res:last }); else closeSheet(); }
   else if ('claim' in d) { if (goalDone()) { const g = goal(); for (const [k, n] of Object.entries(g.reward)) add(k, n); S.goal++; toast('Logged. ' + Object.entries(g.reward).map(([k, n]) => `+${fmt(n)} ${RES[k].name.toLowerCase()}`).join(', ')); save(); } }
   else if (d.hero) openSheet({ k:'hero', id:+d.hero });
+  else if (d.equip) { const [id, t] = d.equip.split(':'), h = heroById(+id), i = h ? h.trinkets.indexOf(null) : -1; if (h && !h.out && i >= 0 && S.chest[t]) { chestAdd(t, -1); h.trinkets[i] = t; toast(`${h.name.split(' ')[0]} wears the ${TRINKETS[t].name.toLowerCase()}`); save(); renderSheet(); } }
+  else if (d.unequip) { const [id, i] = d.unequip.split(':'), h = heroById(+id); if (h && !h.out && h.trinkets[+i]) { chestAdd(h.trinkets[+i]); h.trinkets[+i] = null; save(); renderSheet(); } }
+  else if (d.sellt) { const t = TRINKETS[d.sellt]; if (t && S.chest[d.sellt] && (t.rank < 3 || S.chest[d.sellt] > 1 || confirmOnce(b, 'Tap again to sell it'))) { chestAdd(d.sellt, -1); add('coins', t.val); toast(`Sold the ${t.name.toLowerCase()} for ${fmt(t.val)} coins`); save(); } else return; }
   else if (d.hire) { const r = S.recruits[+d.hire], c = recruitCost(); if (r && have('coins') >= c && S.heroes.length < rosterCap()) { add('coins', -c); S.heroes.push(hero(S.nextId++, r.name, r.cls, r.quirks, r.lv)); S.recruits.splice(+d.hire, 1); toast(`${r.name} signed on`); save(); } }
-  else if (d.dismiss) { const id = +d.dismiss, h = heroById(id); if (h && confirmOnce(b, `Tap again to let ${h.name.split(' ')[0]} go`)) { S.heroes = S.heroes.filter(x => x.id !== id); closeSheet(); toast(`${h.name} packed up and left`); save(); } else return; }
+  else if (d.dismiss) { const id = +d.dismiss, h = heroById(id); if (h && confirmOnce(b, `Tap again to let ${h.name.split(' ')[0]} go`)) { for (const t of wearing(h)) chestAdd(t); S.heroes = S.heroes.filter(x => x.id !== id); closeSheet(); toast(`${h.name} packed up and left`); save(); } else return; }
   else if (d.cure) { const [id, q] = d.cure.split(':'), h = heroById(+id); if (h && have('relic') >= 1) { add('relic', -1); h.quirks = h.quirks.filter(x => x !== q); toast('The sister lifted it'); save(); renderSheet(); } }
   else if (d.work) { const [id, n] = d.work.split(':'), st = S.b[id]; const v = st.w + +n; if (v >= 0 && v <= slots(id) && (+n < 0 || idle() > 0)) { st.w = v; save(); } }
   else if (d.build) { const id = d.build, c = buildCost(id); if (canPay(c) && S.b[id].lv < BM[id].max) { pay(c); S.b[id].lv++; toast(`${BM[id].name} ${S.b[id].lv === 1 ? 'built' : `raised to level ${S.b[id].lv}`}`); flashAt(b); save(); } }

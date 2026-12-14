@@ -6,7 +6,7 @@ The game pivoted (Dec 2026) from a skills game to **Fog Charts + storm nights**.
 
 ## Rules
 
-- **Saves must keep loading.** Keep the localStorage key `brasswick-save-v2`. Never rename or remove resource, building, class, quirk, tile, defense or goal ids. Append lamp levels, gear tiers and goals at the end. New state fields get a default in `fresh()`. Details: [CONTRIBUTING.md](CONTRIBUTING.md#keeping-saves-safe).
+- **Saves must keep loading.** Keep the localStorage key `brasswick-save-v2`. Never rename or remove resource, building, class, quirk, trinket, tile, defense or goal ids. Append lamp levels, gear tiers and goals at the end. New state fields get a default in `fresh()`. Details: [CONTRIBUTING.md](CONTRIBUTING.md#keeping-saves-safe).
 - **Content is data.** Add or change content in `site/js/data.js`, not in `game.js`.
 - **Bump `CACHE` in `site/sw.js`** whenever a file in `site/` changes, and add new files to `FILES`.
 - **Follow the design system.** New UI uses only tokens from `site/css/tokens.css` and `bw-` components from `site/css/components.css`; new components go into `components.css` and `site/styleguide.html`, and rule changes into `docs/DESIGN_SYSTEM.md`, in the same pull request. Words follow its tone rules.

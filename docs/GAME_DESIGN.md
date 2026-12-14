@@ -63,6 +63,7 @@ Six classes, two lines. Front line takes most hits.
 
 - **Levels** go to 40. Attack and health grow 9% a level, compounding. Experience comes per room survived and grows with danger; each level needs 30% more.
 - **Gear** is shared by every hero: weapon and armour tiers made at the Workshop (8 tiers each, each workshop level allows one more).
+- **Trinkets** give each hero a build of their own. Every hero has 2 slots. Trinkets come home from cleared runs (12% plus 2% per danger level, at most 35%), and each guardian always gives up its own storied trinket the first time it falls (25% on later clears). Common ones are small, rare ones (danger 3 and up) are bigger and most carry a catch (Brass knuckles: +25% attack, −8% health). They use the same effects as quirks, plus damage taken. Swap them freely at home; spares sell to the trader. Nothing is ever lost: letting a hero go returns their trinkets to the chest.
 - **Roster** holds 4 plus 2 per tavern level. The tavern offers 2 or more recruits every 3 hours.
 - **Quirks** (up to 4 each) come from runs: a hero who ends a run badly strained may pick up a bad one, a hero on a clean clear may pick up a good one. Many apply only to some tile types (Fears deep water, At home in caves), which makes party choice matter.
 
@@ -137,6 +138,7 @@ Ideas that fit the pillars, roughly in order. None are promised.
 
 | Date | Decision |
 |---|---|
+| 2026-12-14 | Per-hero loot: trinkets, 2 slots per hero, most with a catch, storied ones from guardians. Class perk choices at levels 5, 10 and 20 come next. (Andrew picked "both, trinkets first".) |
 | 2026-12-13 | Setting: clockwork lighthouse town on a stormy coast (steampunk meets cozy seaside). |
 | 2026-12-13 | Skills first (about 8 interlinked, room to add more), with a separate tower defense mode for loot. |
 | 2026-12-13 | No prestige resets; steady Melvor-style progression. |

@@ -48,6 +48,9 @@
 .bw-chip { display: inline-flex; align-items: center; gap: var(--s-1); padding: 2px var(--s-2); border: var(--border) solid var(--c-line); border-radius: var(--r-sm); font-size: var(--t-xs); font-style: italic; color: var(--c-text-dim); }
 .bw-chip.good { border-color: var(--c-ok); color: var(--c-ok); }
 .bw-chip.bad { border-color: var(--c-danger); color: var(--c-danger); }
+/* Trinket ranks: common reads like a plain chip, rare in brass, storied in lamp light. */
+.bw-rank-2 { border-color: var(--c-brass); color: var(--c-brass); font-style: normal; }
+.bw-rank-3 { border-color: var(--c-lamp); color: var(--c-lamp); font-style: normal; box-shadow: 0 0 6px var(--c-beam); }
 
 /* Portrait: brass silhouette on oxblood */
 .bw-portrait { flex: none; width: var(--portrait); height: var(--portrait); background: var(--c-oxblood); border: var(--border) solid var(--c-line); border-radius: var(--r-sm); fill: var(--c-brass); color: var(--c-brass); }

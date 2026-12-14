@@ -34,7 +34,8 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 | `res` | Resource amounts by id |
 | `b` | Per building: `lv`, workers `w`, production progress `acc` |
 | `pop`, `popAcc` | Villagers and time toward the next arrival |
-| `heroes` | `id`, `name`, `cls`, `lv`, `xp`, `hp` (share 0 to 1), `strain`, `quirks`, `out`, `bed` |
+| `heroes` | `id`, `name`, `cls`, `lv`, `xp`, `hp` (share 0 to 1), `strain`, `quirks`, `trinkets` (2 slots, id or null), `out`, `bed` |
+| `chest` | Trinkets not being worn: id to count |
 | `gear`, `lamp`, `def` | Shared gear tiers, lamp level, defense levels |
 | `cleared`, `beacons` | Clear counts by tile id; lit beacons by tile id |
 | `runs` | Expeditions: tile, hero ids, start, end, the rolled outcome `o`, unused supplies `back`, `done` |
@@ -59,6 +60,7 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 - `live()` (once a second) refreshes `RT = rates()`, timers (`data-end`), store amounts and rates (`data-res`) and saving-up bars (`data-cost`). When a cost becomes payable or a Next up timer runs out it sets `dirty`, so the next second re-renders.
 - `cycles()` (every frame, Town screen only) moves building cycle bars (`data-cyc`) and the next-villager bar (`data-pop`), and floats up gains that `produce()` queued in `POPS`.
 - `rates()` gives the change a minute from town work as the stores stand: a building short of an input runs only as fast as that input comes in. `saving(cost)` uses it to say how far along a cost is and when town work will cover it.
+- `qOf(h)` returns a hero's quirks and worn trinkets together, so every modifier (`qMod`, `partyMod`, `atk`, `maxHp`, damage taken via `guard`) counts both. `rollTrinket` runs at the end of `simRun` from the run's seed, so the find is fixed when the party sets out; `collect` puts it in `S.chest`.
 - The planner (`planSheet`, `partyPanel`) reads supply text from `RES[k].use` and line text from `LINES` in data.js.
 - `nextUp()` builds the Next up strip (`#next`): the three soonest of parties back, a log entry to claim, the storm, idle villagers or the next villager, and new recruits.
 

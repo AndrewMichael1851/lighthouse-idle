@@ -42,7 +42,7 @@ If you add a new kind of table or rule, extend the check too.
 There are no resets, so a save can hold months of play. Every change must load every older save.
 
 - Keep the save key `brasswick-save-v2`. (`brasswick-save-v1` belonged to the first version; the Fog Charts pivot started fresh on purpose.)
-- Never rename or remove an id a save can hold: resources, buildings, hero classes, quirks, tiles, defenses, goals. To retire something, stop making it reachable but keep the entry.
+- Never rename or remove an id a save can hold: resources, buildings, hero classes, quirks, trinkets, tiles, defenses, goals. To retire something, stop making it reachable but keep the entry.
 - Append lamp levels, gear tiers and goals only at the end of their lists (saves store indexes and counts).
 - New state fields go in `fresh()` with a default; the loader merges saves over it, so old saves get the default.
 - If the shape of the save has to change, bump `v` and write a migration in the load code rather than discarding old saves. The save code import checks `v` too.

@@ -12,8 +12,8 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS };', ctx, { filename: 'site/js/data.js' })
-const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES };', ctx, { filename: 'site/js/data.js' })
+const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES } = ctx.__t
 
 const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
 const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
@@ -83,4 +83,17 @@ if (problems.length) {
   console.error(`Content check found ${problems.length} problem${problems.length > 1 ? 's' : ''}:\n  ` + problems.join('\n  '))
   process.exit(1)
 }
-console.log(`Content check passed: ${Object.keys(RES).length} resources, ${BUILDINGS.length} buildings, ${Object.keys(CLASSES).length} classes, ${Object.keys(QUIRKS).length} quirks, ${TILES.length} tiles, ${GOALS.length} goals.`)
+// Trinkets: known effect keys, valid ranks, tile types and guardian tiles; supplies explain themselves; lines exist.
+const TKEYS = new Set(['name', 'rank', 'val', 'text', 'where', 'party', 'boss', 'atk', 'hp', 'strain', 'oil', 'loot', 'xp', 'guard'])
+for (const [id, t] of Object.entries(TRINKETS)) {
+  if (!t.name || !t.text || ![1, 2, 3].includes(t.rank) || !(t.val > 0)) bad(`TRINKETS.${id}: needs name, text, rank 1-3 and a value`)
+  for (const k of Object.keys(t)) if (!TKEYS.has(k)) bad(`TRINKETS.${id}: unknown key "${k}"`)
+  for (const w of t.where || []) if (!TYPES[w]) bad(`TRINKETS.${id}: unknown tile type "${w}"`)
+  if ((t.rank === 3) !== !!t.boss) bad(`TRINKETS.${id}: storied trinkets (rank 3) and only they come from a guardian`)
+  if (t.boss && !TILES.some(x => x.id === t.boss && x.boss)) bad(`TRINKETS.${id}: boss "${t.boss}" is not a guardian tile`)
+}
+if (!(TRINKET_DROP.base >= 0 && TRINKET_DROP.max <= 1)) bad('TRINKET_DROP: chances must be between 0 and 1')
+for (const [id, r] of Object.entries(RES)) if (r.kind === 'supply' && !r.use) bad(`RES.${id}: supplies need a "use" line for the planner`)
+for (const [id, c] of Object.entries(CLASSES)) if (!LINES[c.line]) bad(`CLASSES.${id}: line "${c.line}" is not in LINES`)
+
+console.log(`Content check passed: ${Object.keys(RES).length} resources, ${BUILDINGS.length} buildings, ${Object.keys(CLASSES).length} classes, ${Object.keys(QUIRKS).length} quirks, ${Object.keys(TRINKETS).length} trinkets, ${TILES.length} tiles, ${GOALS.length} goals.`)
