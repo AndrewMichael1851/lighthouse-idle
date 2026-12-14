@@ -86,10 +86,10 @@ Six classes, two lines. Front line takes most hits.
 
 ## Strain
 
-A 0 to 100 meter per hero. Fights, traps and darkness raise it; finds and camps lower it.
+A 0 to 100 meter per hero. Every room walked, fights, traps and darkness raise it; finds and camps lower it. Since the risk pass a hero who sets out already uneasy is a real risk: a party starting at 50 strain clears far less often.
 
 - Steady under 50, Uneasy 50 to 74, Shaken at 75 and up. Shaken heroes don't go out and can't stand the walls.
-- At 100 during a run, a hero stops fighting. If half the party is down, or anyone passes the turn-back line (Uneasy 60 or Near shaken 90, a setting), the party turns back with what it has.
+- At 100 during a run, a hero stops fighting. When the party turns back depends on its orders (below).
 - At home strain falls 10 an hour. In a bed: tavern and infirmary 3 times as fast, chapel 5 times. The most strained heroes get the beds first.
 
 ## Expeditions
@@ -97,11 +97,13 @@ A 0 to 100 meter per hero. Fights, traps and darkness raise it; finds and camps 
 A run is rolled in full when the party sets out (seeded), so it plays the same whether you watch or not, and the room log is revealed as time passes.
 
 - **Rooms:** the first is usually a fight; the last is a fight, or the guardian on a beacon tile. In between: fights (48%), traps (15%), finds (20%) and camps (17%).
-- **Fights:** the party's attack against the foe's health, round by round. Foe health is 12 × 1.5^(danger − 1); damage 3.2 × 1.42^(danger − 1). Longer fights mean more strain.
+- **Fights:** the party's attack against the foe's health, round by round. Foe health is 21 × 1.421^(danger − 1); damage 7 × 1.309^(danger − 1) (`RUN_RISK` in data.js). Guardians have 2.6 times the health and 14 rounds instead of 10. Longer fights mean more strain.
+- **The tide:** each run rolls how strong its foes are, around 1 (spread 0.25 in log terms, a quiet tide to a hungry one). That turns each danger step into a slope instead of a wall: a party at the right level clears about 75 to 90%, one level of danger higher about 40 to 60%, two higher rarely. The log says when the tide was quiet or hungry.
+- **Orders:** picked in the planner for each run, remembered for the next. Cautious turns back at the first knock-down or at strain 55 and takes 20% less strain. Steady turns back when half the party is down or anyone reaches 85. Bold presses on until one hero stands, brings 30% more loot and 25% more experience, takes 25% more strain, and a broken Bold party leaves half its haul behind. The planner shows the odds for all three.
 - **Light:** each room burns 1 oil (0.7 with a lamplighter). Out of oil the party fights in the dark: 20% less attack, 60% more strain.
 - **Supplies:** rations at a camp take 15 strain off everyone; bandages patch anyone under 40% health after a fight; tonics take 30 strain off anyone at 70 or more. Unused supplies come home.
 - **Time:** each room takes 60 × 1.38^(danger − 1) seconds: about 3 minutes for a first tile, 45 minutes for danger 7, and several hours for the deepest tiles.
-- **Odds:** the planner runs the same roll 40 times and shows the share that cleared and the expected strain.
+- **Odds:** the planner runs the same roll 60 times per order and shows the share that cleared and the expected strain. It never shows more than 99%, since the tide can always turn.
 - **Loot:** each tile type has its own loot table; amounts grow 35% per danger level. Danger 5 and up can drop fog essence. A first clear pays a bonus.
 
 ## The chart
@@ -128,9 +130,9 @@ Measured with `scripts/playtest.cjs`, a bot that checks in every 1 or 2 game hou
 
 | Checking in every 2 hours | Reached |
 |---|---|
-| First beacon | about 12 hours |
+| First beacon | about 16 to 26 hours |
 | 20 tiles | about 40 hours |
-| Second beacon | about 2 to 2.5 days |
+| Second beacon | about 2.5 days |
 | 30 tiles | about 3 days |
 | Third beacon | about 6 days |
 | Deepest 4 tiles | past two weeks |
@@ -155,6 +157,7 @@ Ideas that fit the pillars, roughly in order. None are promised.
 
 | Date | Decision |
 |---|---|
+| 2026-12-14 | Risk pass (Andrew: "every expedition succeeds", picked curve plus run orders): a per-run tide, stronger early foes with gentler growth, strain per room and 1.5 times strain, softer guardians, bad quirks at strain 80, and Cautious/Steady/Bold orders replacing the turn-back setting. Measured: every reachable tile was 100% before, the next danger 0%. |
 | 2026-12-14 | Project stages take build time with one works crew, and finished projects show as lasting-bonus chips in the Next up strip (Andrew asked for weight and visible buffs). |
 | 2026-12-14 | Economy pass (Andrew picked all four): store caps with a warehouse, the quay buys overflow at 35%, keep settings, town projects with a coin-only Keepers' fund, town work 20% slower, deeper tiles burn more oil. |
 | 2026-12-14 | Class perk choices at levels 5, 10, 20 (two per tier, switchable for coins). |

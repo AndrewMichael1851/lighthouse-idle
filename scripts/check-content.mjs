@@ -12,8 +12,8 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD };', ctx, { filename: 'site/js/data.js' })
-const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK };', ctx, { filename: 'site/js/data.js' })
+const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK } = ctx.__t
 
 const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
 const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
@@ -117,4 +117,12 @@ for (const p of PROJECTS) {
   for (const b of Object.keys(p.fx.make || {})) if (!BUILDINGS.some(x => x.id === b && x.make)) bad(`PROJECTS.${p.id}: "${b}" is not a working building`)
 }
 
+// Run orders and risk: steady must exist (it is the default), numbers must be sane.
+if (!ORDERS.steady) bad('ORDERS: needs a steady order (the default)')
+for (const [k, o] of Object.entries(ORDERS)) {
+  if (!o.name || !o.text) bad(`ORDERS.${k}: needs name and text`)
+  if (!['one', 'half', 'last'].includes(o.downs)) bad(`ORDERS.${k}: downs must be one, half or last`)
+  for (const f of ['retreat', 'strain', 'loot', 'xp', 'drop']) if (typeof o[f] !== 'number' || o[f] < 0) bad(`ORDERS.${k}: ${f} must be a number of 0 or more`)
+}
+for (const f of ['sigma', 'strain', 'walk', 'rounds', 'bossHp', 'bossRounds', 'foeHp', 'hpGrow', 'foeDmg', 'dmgGrow']) if (!(RUN_RISK[f] >= 0)) bad(`RUN_RISK.${f} must be a number`)
 console.log(`Content check passed: ${Object.keys(RES).length} resources, ${BUILDINGS.length} buildings, ${Object.keys(CLASSES).length} classes, ${Object.keys(QUIRKS).length} quirks, ${Object.keys(TRINKETS).length} trinkets, ${PROJECTS.length} projects, ${TILES.length} tiles, ${GOALS.length} goals.`)
