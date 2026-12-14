@@ -4,6 +4,7 @@ What changed in each release, newest first. Add a line under **Unreleased** in t
 
 ## Unreleased
 
+- **Projects take time to build.** Paying for a stage starts the town's works crew on it: 20 minutes for a first stage, up to about 3 hours for a fifth, 30 minutes for each Keepers' fund stage. One stage builds at a time, with a progress bar on the card and a countdown in the Next up strip. Finished projects show as lasting-bonus chips at the end of the strip; tap one for the full list.
 - **Fixes.** Tapping a button in the expedition planner (or any sheet) no longer jumps back to the top. The map no longer redraws every second while a party is out, so the walking party and fog strip animate smoothly; it redraws only when a run reaches a new room or comes home.
 - **Economy pass.** Stores now have caps, and a new Warehouse raises them. When a store is full, or over what you chose to keep (tap a store), the quay trader buys the extra at 35% on his own, so nothing is wasted and coins flow in steadily. New town projects (8, five stages each, from the Old Signal Hut onward) give lasting bonuses, and the Keepers' fund is a 60-stage coin sink that makes every hero a little stronger. Town work is 20% slower, deeper tiles burn more oil per room, and the Brass burner is cheaper. Existing big piles sell to the quay the first time the game runs.
 - **Perk choices.** At levels 5, 10 and 20 every hero picks one of two class perks on their sheet (36 in all). Switching later costs coins. Heroes with a pick waiting show "Perk ready" and the Party tab gets a dot.

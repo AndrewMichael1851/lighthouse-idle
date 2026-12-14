@@ -12,8 +12,8 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS };', ctx, { filename: 'site/js/data.js' })
-const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD };', ctx, { filename: 'site/js/data.js' })
+const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD } = ctx.__t
 
 const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
 const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
@@ -113,6 +113,7 @@ for (const p of PROJECTS) {
   if (p.unlock && !TILES.some(t => t.id === p.unlock)) bad(`PROJECTS.${p.id}: unknown unlock tile "${p.unlock}"`)
   for (const k of Object.keys(p.cost)) if (!RES[k]) bad(`PROJECTS.${p.id}: unknown cost resource "${k}"`)
   for (const k of Object.keys(p.fx)) if (!['make', 'storm', 'oil', 'xp', 'rest', 'quay', 'loot', 'power'].includes(k)) bad(`PROJECTS.${p.id}: unknown effect "${k}"`)
+  const bt = p.build || PROJECT_BUILD; if (!(bt.t > 0 && bt.grow >= 1)) bad(`PROJECTS.${p.id}: build needs t > 0 and grow >= 1`)
   for (const b of Object.keys(p.fx.make || {})) if (!BUILDINGS.some(x => x.id === b && x.make)) bad(`PROJECTS.${p.id}: "${b}" is not a working building`)
 }
 

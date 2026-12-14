@@ -60,6 +60,8 @@ Production is meant to outrun what parties use, and the extra turns into coins i
 
 Big, slow builds with lasting bonuses, five stages each, every stage 2.6 times the cost of the last: Harbour crane (harbour and shore yard faster), Smokehouse (kitchen and press faster), Trade hall (better quay price), Reading room (experience), Bathhouse (recovery), Fog bell (storms weaker), Lens grinder (less oil on runs) and Chart room (more loot). The Keepers' fund is the late coin sink: 60 stages of coins only, each making every hero 1.5% stronger, each 1.45 times the last.
 
+Stages take time. Paying for a stage hands it to the town's one works crew, which builds it over a while: 20 minutes for a first stage, 1.75 times longer for each stage after (about 3 hours for a fifth). Keepers' fund stages take 30 minutes each. Only one stage is built at a time, so choosing which project to start is a real choice, and a finished stage lands as a small event. The build shows on the project card and in the Next up strip. Every finished project shows as a lasting-bonus chip at the end of the strip; tapping one lists every bonus. Numbers live in `PROJECT_BUILD` and a project's own `build`.
+
 Deeper tiles are darker: oil burned per room grows 12% per danger level past 1, so supplies matter more the further out a party goes.
 
 ## Heroes
@@ -128,12 +130,12 @@ Measured with `scripts/playtest.cjs`, a bot that checks in every 1 or 2 game hou
 |---|---|
 | First beacon | about 12 hours |
 | 20 tiles | about 40 hours |
-| Second beacon | about 2.5 days |
+| Second beacon | about 2 to 2.5 days |
 | 30 tiles | about 3 days |
 | Third beacon | about 6 days |
 | Deepest 4 tiles | past two weeks |
 
-A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, picks perks and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). Essence is still the late bottleneck.
+A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, picks perks and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). With build times (Dec 14) the bot finishes about 40 project stages in two weeks, the same pace as before, since one crew working around the clock keeps up with what coins allow. Essence is still the late bottleneck.
 
 ## Offline progress
 
@@ -153,6 +155,7 @@ Ideas that fit the pillars, roughly in order. None are promised.
 
 | Date | Decision |
 |---|---|
+| 2026-12-14 | Project stages take build time with one works crew, and finished projects show as lasting-bonus chips in the Next up strip (Andrew asked for weight and visible buffs). |
 | 2026-12-14 | Economy pass (Andrew picked all four): store caps with a warehouse, the quay buys overflow at 35%, keep settings, town projects with a coin-only Keepers' fund, town work 20% slower, deeper tiles burn more oil. |
 | 2026-12-14 | Class perk choices at levels 5, 10, 20 (two per tier, switchable for coins). |
 | 2026-12-14 | Per-hero loot: trinkets, 2 slots per hero, most with a catch, storied ones from guardians. Class perk choices at levels 5, 10 and 20 come next. (Andrew picked "both, trinkets first".) |

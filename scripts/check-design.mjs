@@ -56,7 +56,7 @@ const compRules = comp.replace(/@keyframes[^{]+\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, 
 for (const m of compRules.matchAll(/\.(-?[a-z][\w-]*)/gi)) {
   const cls = m[1]
   if (/^\d/.test(cls)) continue
-  if (!cls.startsWith('bw-') && !['primary', 'danger', 'ok', 'warn', 'good', 'bad', 'solid', 'dim', 'near'].includes(cls)) bad(`components.css: class .${cls} needs the bw- prefix (or add it to the modifier list in check-design.mjs)`)
+  if (!cls.startsWith('bw-') && !['primary', 'danger', 'ok', 'warn', 'good', 'bad', 'solid', 'dim', 'near', 'buff'].includes(cls)) bad(`components.css: class .${cls} needs the bw- prefix (or add it to the modifier list in check-design.mjs)`)
 }
 for (const m of comp.matchAll(/@keyframes\s+([\w-]+)/g)) if (!m[1].startsWith('bw-')) bad(`components.css: keyframe ${m[1]} needs the bw- prefix`)
 if (!/prefers-reduced-motion:\s*reduce/.test(comp)) bad('components.css: the prefers-reduced-motion block is missing')

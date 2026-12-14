@@ -81,8 +81,12 @@ const PROJECTS = [
   { id:'fog_bell',  name:'Fog bell',        blurb:'Rung on storm nights. The fog thins at the sound.', unlock:'drowned_chapel', stages:5, mult:2.6, cost:{ coins:2500, brass:60, stone:200 }, fx:{ storm:0.08 } },
   { id:'lens_shop', name:'Lens grinder',    blurb:'Better lantern glass for the parties.',       unlock:'marigold',      stages:5, mult:2.6, cost:{ coins:2000, glass:50, brass:30 },  fx:{ oil:0.1 } },
   { id:'cartography',name:'Chart room',     blurb:'Marks where the good salvage lies.',          unlock:'tidal_crypt',   stages:5, mult:2.6, cost:{ coins:6000, brass:120, glass:80, essence:10 }, fx:{ loot:0.12 } },
-  { id:'keepers_fund', name:'Keepers’ fund', blurb:'Pensions, better boots and a doctor on call. It never quite runs out of uses.', unlock:'drowned_chapel', stages:60, mult:1.45, cost:{ coins:5000 }, fx:{ power:0.015 } },
+  { id:'keepers_fund', name:'Keepers’ fund', blurb:'Pensions, better boots and a doctor on call. It never quite runs out of uses.', unlock:'drowned_chapel', stages:60, mult:1.45, cost:{ coins:5000 }, fx:{ power:0.015 }, build:{ t:30, grow:1 } },
 ];
+
+// Build time for one project stage: t minutes for stage 1, times grow for each stage after.
+// One works crew builds one stage at a time. A project can set its own build.
+const PROJECT_BUILD = { t:20, grow:1.75 };
 
 // Hero classes. Front line takes the hits, back line deals them. perk is applied by the engine.
 const CLASSES = {

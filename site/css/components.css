@@ -98,6 +98,8 @@
 .bw-next-item span { color: var(--c-text); }
 .bw-next-item.good { border-color: var(--c-ok); color: var(--c-ok); }
 .bw-next-item.bad { border-color: var(--c-danger); color: var(--c-danger); }
+/* A lasting bonus (finished project stage), after the clocks in the strip. */
+.bw-next-item.buff { border-style: dashed; border-color: var(--c-brass); color: var(--c-brass); font-style: italic; }
 /* Ledger: rows of what came in, revealed one after another (set --i on each row). */
 .bw-ledger { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: var(--border) solid var(--c-panel-edge); }
 .bw-ledger li { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) 0; border-bottom: var(--border) solid var(--c-panel-edge); font-size: var(--t-sm); animation: bw-rise var(--dur-reward) var(--ease-ui) both; animation-delay: calc(var(--i, 0) * 80ms); }

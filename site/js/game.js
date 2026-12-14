@@ -47,7 +47,7 @@ function fresh() {
     gear:{ weapon:0, armour:0 }, lamp:0, cleared:{}, beacons:{}, runs:[], runId:1,
     recruits:[], recruitAt:0, def:{ cannons:0, walls:0 },
     storm:{ next:0, count:0, held:0, sim:null, last:null }, damaged:{},
-    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{} };
+    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null };
 }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -73,6 +73,16 @@ const idle = () => S.pop - workers();
 // Town projects: total bonus of one effect key across built stages.
 const projFx = (key, sub) => PROJECTS.reduce((m, p) => { const st = S.proj[p.id] || 0, v = sub ? (p.fx[key] || {})[sub] : p.fx[key]; return m + (st && v ? v * st : 0); }, 0);
 const projCost = p => scaleCost(p.cost, p.mult, (S.proj[p.id] || 0) + 1);
+// Build time of a project's next stage. S.works is the one stage being built: { id, start, end }.
+const projTime = p => { const b = p.build || PROJECT_BUILD; return b.t * 60e3 * b.grow ** (S.proj[p.id] || 0); };
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+const stageName = n => ROMAN[n] || String(n);
+function finishWorks(t) {
+  const w = S.works; if (!w || t < w.end) return;
+  S.works = null; const p = PROJECTS.find(x => x.id === w.id); if (!p) return;
+  S.proj[p.id] = Math.min(p.stages, (S.proj[p.id] || 0) + 1); dirty = true;
+  if (!OFF) { toast(`${p.name} ${stageName(S.proj[p.id])} is finished`); flashAt(); }
+}
 const period = id => BM[id].make.t * 1000 * 0.92 ** (S.b[id].lv - 1) * (S.damaged[id] > now() ? 2 : 1) / (1 + projFx('make', id));
 // Store caps (warehouse) and the quay: what's over the cap, or over what you keep, sells at the quay rate.
 const cap = k => STORE.cap[k] ? Math.floor(STORE.cap[k] * STORE.grow ** (S.b.warehouse.lv - 1)) : Infinity;
@@ -449,7 +459,7 @@ function catchUp(ms) {
   while (t < end) {
     const d = Math.min(60e3, end - t);
     produce(d); recover(d);
-    t += d; CUR = t;
+    t += d; CUR = t; finishWorks(t);
     if (stormOn()) {
       if (!S.storm.sim && t >= S.storm.next) { stormStart(); }
       if (S.storm.sim) { let g = 0; while (S.storm.sim && g++ < 20000) stormStep(0.5); }
@@ -467,6 +477,7 @@ function tick() {
   if (dt <= 0) return;
   if (dt > 5000) { S.last = n - dt; catchUp(dt); } else step(dt);
   for (const r of S.runs) if (!r.done && n >= r.end && !r.ping) { r.ping = true; dirty = true; toast(`The party is back from ${TM[r.tile].name}`); }
+  finishWorks(n);
   if (S.recruitAt < n) refreshRecruits();
 }
 
@@ -568,8 +579,11 @@ function nextUp() {
   if (idle() > 0) items.push({ at:0, nav:'town', txt:`${idle()} idle`, ready:true });
   else if (S.pop < popCap()) items.push({ at:t + 180e3 - S.popAcc, nav:'town', txt:'Villager' });
   if (S.recruitAt > t) items.push({ at:S.recruitAt, nav:'party', txt:'New recruits' });
+  if (S.works) { const p = PROJECTS.find(x => x.id === S.works.id); if (p) items.push({ at:S.works.end, nav:'town', txt:`${p.name} ${stageName((S.proj[p.id] || 0) + 1)}` }); }
   items.sort((a, b) => a.at - b.at);
-  return items.slice(0, 3).map(i => `<button type="button" class="bw-next-item${i.ready ? ' good' : ''}${i.bad ? ' bad' : ''}" data-nav="${i.nav}">${esc(i.txt)}${i.at ? ` ${timer(i.at)}` : ''}</button>`).join('');
+  // After the clocks: one lasting-bonus chip per project with a finished stage. Tap for the full list.
+  const buffs = PROJECTS.filter(p => S.proj[p.id]).map(p => `<button type="button" class="bw-next-item buff" data-buffs>${esc(p.name)} ${stageName(S.proj[p.id])}</button>`);
+  return items.slice(0, 3).map(i => `<button type="button" class="bw-next-item${i.ready ? ' good' : ''}${i.bad ? ' bad' : ''}" data-nav="${i.nav}">${esc(i.txt)}${i.at ? ` ${timer(i.at)}` : ''}</button>`).join('') + buffs.join('');
 }
 function goalPanel() {
   const g = goal();
@@ -680,14 +694,17 @@ function rateHtml(k) {
 }
 function projectsHtml() {
   const open = PROJECTS.filter(p => !p.unlock || cleared(p.unlock));
-  let h = heading('Projects') + '<p class="small dim">Big, slow works for the whole town. Each stage adds a lasting bonus.</p>';
+  let h = heading('Projects') + '<p class="small dim">Big, slow works for the whole town. Pay for a stage and the works crew builds it, one stage at a time. Each finished stage is a lasting bonus.</p>';
   h += PROJECTS.map(p => {
     const st = S.proj[p.id] || 0;
     if (p.unlock && !cleared(p.unlock)) return `<div class="bw-panel bcard shut"><div class="row between"><h3 class="bw-panel-title">${esc(p.name)}</h3><span class="bw-label">Locked</span></div><p class="small dim">Clear ${esc(TM[p.unlock].name)} to start it.</p></div>`;
-    const c = projCost(p), can = canPay(c), done = st >= p.stages;
+    const c = projCost(p), busy = !!S.works, can = canPay(c) && !busy, done = st >= p.stages, w = S.works && S.works.id === p.id ? S.works : null;
+    const foot = done ? '<p class="small goodc">Finished.</p>'
+      : w ? `<div class="bw-cycle">${bar((now() - w.start) / (w.end - w.start) * 100, 'solid bw-bar-live', `${p.name} building`, ` data-span="${w.start}:${w.end}"`)}<span class="bw-meta"><span>Building stage ${stageName(st + 1)}</span>${timer(w.end, 'Done in ')}</span></div>`
+      : `<div class="upg"><div class="row between">${costHtml(c)}<button class="bw-btn${can ? ' primary' : ''}" data-proj="${p.id}" ${can ? '' : 'disabled'}>${busy ? 'Crew busy' : st ? 'Build next stage' : 'Begin'}</button></div><p class="small dim">Takes ${dur(projTime(p))} to build.</p>${saveUp(c)}</div>`;
     return `<div class="bw-panel bcard"><div class="row between"><h3 class="bw-panel-title">${esc(p.name)}</h3><span class="bw-label">Stage ${st} of ${p.stages}</span></div>
       <p class="small dim">${esc(p.blurb)}</p><p class="small">${projText(p, 1)} a stage${st ? `. Now: ${projText(p, st)}` : ''}.</p>
-      ${done ? '<p class="small goodc">Finished.</p>' : `<div class="upg"><div class="row between">${costHtml(c)}<button class="bw-btn${can ? ' primary' : ''}" data-proj="${p.id}" ${can ? '' : 'disabled'}>${st ? 'Next stage' : 'Begin'}</button></div>${saveUp(c)}</div>`}</div>`;
+      ${foot}</div>`;
   }).join('');
   return open.length || PROJECTS.length ? h : '';
 }
@@ -898,11 +915,20 @@ function renderSheet() {
   else if (s.k === 'storm') body = stormSheet();
   else if (s.k === 'intro') body = introSheet();
   else if (s.k === 'sell') body = sellSheet(s.id);
+  else if (s.k === 'buffs') body = buffSheet();
   const old = el.querySelector('.sheet'), keep = old && el.dataset.k === s.k + ':' + (s.id ?? '') ? old.scrollTop : 0;
   el.dataset.k = s.k + ':' + (s.id ?? '');
   el.innerHTML = `<div class="sheet bw-panel" role="dialog" aria-modal="true"><button class="x" data-close aria-label="Close">${icon('<path d="M6 6l12 12M18 6L6 18"/>')}</button>${body}</div>`;
   el.hidden = false;
   if (keep) el.querySelector(".sheet").scrollTop = keep;
+}
+// Lasting bonuses: every finished project stage, and the one being built.
+function buffSheet() {
+  const built = PROJECTS.filter(p => S.proj[p.id]);
+  let h = `<h2 class="bw-title">Lasting bonuses</h2><p class="small dim">Finished project stages. They never wear off.</p>`;
+  h += built.length ? `<ul class="bw-ledger">${built.map((p, i) => `<li style="--i: ${i}"><span>${esc(p.name)} ${stageName(S.proj[p.id])}</span><b>${esc(projText(p, S.proj[p.id]))}</b></li>`).join('')}</ul>` : '<p class="small">None yet. Start a project in town.</p>';
+  if (S.works) { const p = PROJECTS.find(x => x.id === S.works.id); if (p) h += `<p class="small">Building now: ${esc(p.name)} ${stageName((S.proj[p.id] || 0) + 1)}, ${timer(S.works.end, 'done in ')}.</p>`; }
+  return h + `<button class="bw-btn wide" data-nav="town" data-close>See projects</button>`;
 }
 // Coins: where they come from, plus quick sales of the fullest stores.
 function coinSheet() {
@@ -948,6 +974,7 @@ function render() {
 }
 function live() {
   RT = rates();
+  for (const el of document.querySelectorAll('[data-span]')) { const [a, b] = el.dataset.span.split(':').map(Number); el.firstChild.style.setProperty('--v', clamp((now() - a) / (b - a) * 100, 0, 100) + '%'); }
   for (const el of document.querySelectorAll('[data-way]')) { const [st, tot] = el.dataset.way.split(':').map(Number); el.textContent = `${Math.min(100, Math.round((now() - st) / tot * 100))}% of the way`; }
   for (const el of document.querySelectorAll('[data-end]')) { const left = +el.dataset.end - now(); el.textContent = el.dataset.pre + dur(left); if (left <= 0 && el.closest('#next')) dirty = true; }
   for (const el of document.querySelectorAll('[data-res]')) {
@@ -974,7 +1001,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button, [data-close]');
   if (!b) { if (e.target.id === 'sheet') closeSheet(); return; }
   const d = b.dataset, s = U.sheet;
-  if (d.nav) { U.page = d.nav; main.scrollTop = 0; }
+  if (d.nav) { U.page = d.nav; main.scrollTop = 0; if ('close' in d) closeSheet(); }
   else if ('close' in d) { if ('glint' in d) flashAt(); closeSheet(); return; }
   else if (d.tile) openSheet({ k:'tile', id:d.tile });
   else if (d.plan) {
@@ -992,7 +1019,8 @@ document.addEventListener('click', e => {
   else if (d.hero) openSheet({ k:'hero', id:+d.hero });
   else if (d.equip) { const [id, t] = d.equip.split(':'), h = heroById(+id), i = h ? h.trinkets.indexOf(null) : -1; if (h && !h.out && i >= 0 && S.chest[t]) { chestAdd(t, -1); h.trinkets[i] = t; toast(`${h.name.split(' ')[0]} wears the ${TRINKETS[t].name.toLowerCase()}`); save(); renderSheet(); } }
   else if (d.keep) { const [id, f] = d.keep.split(':'); S.keep[id] = +f; if (+f === 1) delete S.keep[id]; quay(); save(); renderSheet(); }
-  else if (d.proj) { const p = PROJECTS.find(x => x.id === d.proj), c = p && projCost(p); if (p && (S.proj[p.id] || 0) < p.stages && canPay(c)) { pay(c); S.proj[p.id] = (S.proj[p.id] || 0) + 1; toast(`${p.name}: stage ${S.proj[p.id]} done`); flashAt(); save(); } }
+  else if (d.proj) { const p = PROJECTS.find(x => x.id === d.proj), c = p && projCost(p); if (p && !S.works && (S.proj[p.id] || 0) < p.stages && canPay(c)) { pay(c); S.works = { id:p.id, start:now(), end:now() + projTime(p) }; toast(`The crew starts on ${p.name} ${stageName((S.proj[p.id] || 0) + 1)}`); save(); } }
+  else if ('buffs' in d) { openSheet({ k:'buffs' }); return; }
   else if (d.perk) {
     const [id, i, c] = d.perk.split(':').map(Number), h = heroById(id);
     if (h && !h.out && h.lv >= PERK_LEVELS[i] && h.perks[i] !== c) {
