@@ -1,0 +1,103 @@
+/* Brasswick components: the shared building blocks of the new game UI.
+   Uses only tokens from tokens.css (the design check enforces it). Rules: docs/DESIGN_SYSTEM.md.
+   Every class starts with bw-. Live examples of each: site/styleguide.html. */
+
+.bw-screen { background-color: var(--c-bg); background-image: repeating-linear-gradient(0deg, color-mix(in srgb, var(--c-text) 1.5%, transparent) 0 1px, transparent 1px 3px); color: var(--c-text); font: var(--t-md)/var(--lh-body) var(--f-body); }
+
+/* Top bar */
+.bw-topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--border) solid var(--c-line); box-shadow: 0 3px 0 -2px var(--c-panel-edge); }
+.bw-title { margin: 0; display: flex; align-items: center; gap: var(--s-2); font: var(--w-bold) var(--t-xl)/var(--lh-tight) var(--f-display); letter-spacing: var(--ls-caps); color: var(--c-brass); }
+.bw-stat { font-size: 13px; font-variant-numeric: tabular-nums; }
+.bw-stat small { font-size: inherit; color: var(--c-text-dim); }
+
+/* Ornaments */
+.bw-diamond { display: inline-block; flex: none; width: var(--ornament); height: var(--ornament); background: var(--c-brass); transform: rotate(45deg) scale(.72); }
+.bw-diamond.dim { background: var(--c-line); }
+.bw-heading { display: flex; align-items: center; gap: var(--s-2); margin: 0; font: var(--w-bold) 13px/var(--lh-tight) var(--f-display); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--c-brass); }
+.bw-heading::after { content: ''; flex: 1; height: var(--border); background: var(--c-line); }
+
+/* Panel: double frame with four rivets */
+.bw-panel { position: relative; padding: var(--s-3); background: var(--c-panel); border: var(--border) solid var(--c-line); border-radius: var(--r-md); box-shadow: inset 0 0 0 3px var(--c-panel), inset 0 0 0 4px var(--c-panel-edge); }
+.bw-panel::before, .bw-panel::after { content: ''; position: absolute; left: var(--s-1); right: var(--s-1); height: var(--rivet); pointer-events: none; background: radial-gradient(circle, var(--c-line) 60%, transparent 70%) left / var(--rivet) var(--rivet) no-repeat, radial-gradient(circle, var(--c-line) 60%, transparent 70%) right / var(--rivet) var(--rivet) no-repeat; }
+.bw-panel::before { top: var(--s-1); }
+.bw-panel::after { bottom: var(--s-1); }
+.bw-panel-title { margin: 0; font: var(--w-bold) var(--t-lg)/var(--lh-tight) var(--f-display); color: var(--c-text); }
+
+/* Buttons */
+.bw-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-4); border: var(--border) solid var(--c-line); border-radius: var(--r-md); background: var(--c-panel); color: var(--c-text); font: var(--w-bold) var(--t-sm)/1 var(--f-display); letter-spacing: var(--ls-caps); text-transform: uppercase; cursor: pointer; transition: transform var(--dur-tap) var(--ease-ui), background-color var(--dur-tap) var(--ease-ui); touch-action: manipulation; }
+.bw-btn:active { transform: translateY(1px); background: var(--c-void); }
+.bw-btn:focus-visible, .bw-nav button:focus-visible { outline: 2px solid var(--c-brass); outline-offset: 2px; }
+.bw-btn.primary { background: var(--c-brass); border-color: var(--c-brass); color: var(--c-void); }
+.bw-btn.danger { background: var(--c-oxblood); border-color: var(--c-danger); color: var(--c-text); }
+.bw-btn:disabled { opacity: .45; cursor: default; transform: none; }
+
+/* Bars: segmented meter. Set the fill width inline: style="--v: 58%" */
+.bw-bar { height: var(--bar-h); background: var(--c-track); border: var(--border) solid var(--c-panel-edge); }
+.bw-bar > i { display: block; height: 100%; width: var(--v, 0%); background: repeating-linear-gradient(90deg, var(--bar-c, var(--c-ok)) 0 7px, transparent 7px 9px); transition: width var(--dur-ui) var(--ease-ui); }
+.bw-bar.solid > i { background: var(--bar-c, var(--c-brass)); }
+.bw-bar.ok { --bar-c: var(--c-ok); }
+.bw-bar.warn { --bar-c: var(--c-warn); }
+.bw-bar.danger { --bar-c: var(--c-danger); }
+.bw-bar.danger > i { animation: bw-pulse var(--dur-pulse) var(--ease-sway) infinite; }
+.bw-meta { display: flex; justify-content: space-between; gap: var(--s-2); font-size: var(--t-xs); color: var(--c-text-dim); }
+
+/* Labels and chips */
+.bw-label { font: var(--t-xs)/1 var(--f-display); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--c-text-dim); }
+.bw-tag { font: var(--w-bold) 10px/1 var(--f-display); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--c-danger); }
+.bw-tag.ok { color: var(--c-ok); }
+.bw-chip { display: inline-flex; align-items: center; gap: var(--s-1); padding: 2px var(--s-2); border: var(--border) solid var(--c-line); border-radius: var(--r-sm); font-size: var(--t-xs); font-style: italic; color: var(--c-text-dim); }
+.bw-chip.good { border-color: var(--c-ok); color: var(--c-ok); }
+.bw-chip.bad { border-color: var(--c-danger); color: var(--c-danger); }
+
+/* Portrait: brass silhouette on oxblood */
+.bw-portrait { flex: none; width: var(--portrait); height: var(--portrait); background: var(--c-oxblood); border: var(--border) solid var(--c-line); border-radius: var(--r-sm); fill: var(--c-brass); color: var(--c-brass); }
+
+/* Hero row */
+.bw-hero { display: flex; align-items: center; gap: var(--s-3); padding: 6px var(--s-3); }
+.bw-hero-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+.bw-hero-name { display: flex; align-items: baseline; gap: var(--s-2); }
+.bw-hero-name b { font: var(--w-bold) 13px/var(--lh-tight) var(--f-display); }
+.bw-hero-name span { font-size: var(--t-sm); color: var(--c-text-dim); }
+.bw-hero-name .bw-tag { margin-left: auto; }
+
+/* Expedition log: narrative lines in italics */
+.bw-log { display: grid; gap: var(--s-1); margin: 0; padding: 0; list-style: none; }
+.bw-log li { display: flex; gap: var(--s-2); font-size: var(--t-sm); line-height: 1.3; }
+.bw-log li > .bw-label { flex: none; width: 58px; white-space: nowrap; padding-top: 2px; }
+.bw-log li > span:last-child { font-style: italic; }
+.bw-log .good { color: var(--c-brass); }
+.bw-log .bad { color: var(--c-danger); }
+
+/* Bottom nav: four tabs, icon over label */
+.bw-nav { display: flex; background: var(--c-void); border-top: var(--border) solid var(--c-line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.bw-nav button { flex: 1; min-height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; border: 0; border-top: 2px solid transparent; color: var(--c-text-dim); font: 10px/1 var(--f-display); letter-spacing: var(--ls-caps); text-transform: uppercase; cursor: pointer; }
+.bw-nav button[aria-current="page"] { color: var(--c-brass); border-top-color: var(--c-brass); }
+.bw-icon { width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+
+/* Ambient motion. Use these classes; never write new keyframes in a screen's own CSS. */
+.bw-flicker { animation: bw-flicker var(--dur-flicker) steps(1) infinite; }
+.bw-pulse { animation: bw-pulse var(--dur-pulse) var(--ease-sway) infinite; }
+.bw-bob { animation: bw-bob var(--dur-bob) var(--ease-sway) infinite alternate; }
+.bw-step { animation: bw-step var(--dur-step) var(--ease-sway) infinite alternate; }
+.bw-sweep { transform-origin: var(--origin, 50% 50%); animation: bw-sweep var(--dur-sweep) var(--ease-sway) infinite alternate; }
+.bw-drift { animation: bw-drift var(--dur-drift) linear infinite; }
+.bw-drift.near { animation-duration: var(--dur-drift-near); }
+.bw-rain { animation: bw-rain var(--dur-rain) linear infinite; }
+.bw-flash { opacity: 0; animation: bw-flash var(--dur-flash) infinite; }
+.bw-scroll { animation: bw-scroll var(--dur-scroll) linear infinite; }
+
+@keyframes bw-flicker { 0%, 100% { opacity: 1 } 12% { opacity: .7 } 15% { opacity: 1 } 48% { opacity: .85 } 52% { opacity: 1 } 77% { opacity: .6 } 79% { opacity: 1 } }
+@keyframes bw-pulse { 50% { opacity: .45 } }
+@keyframes bw-bob { to { transform: translateY(3px) rotate(2deg) } }
+@keyframes bw-step { to { transform: translateY(-1.5px) } }
+@keyframes bw-sweep { from { transform: rotate(-10deg) } to { transform: rotate(14deg) } }
+@keyframes bw-drift { to { transform: translateX(-50%) } }
+@keyframes bw-rain { from { transform: translate(0, -20px) } to { transform: translate(-8px, 20px) } }
+@keyframes bw-flash { 0%, 91%, 95%, 100% { opacity: 0 } 92% { opacity: .35 } 93% { opacity: .05 } 94% { opacity: .25 } }
+@keyframes bw-scroll { to { transform: translateX(-44px) } }
+
+/* Respect the phone's Reduce Motion setting: everything holds still, the game still works. */
+@media (prefers-reduced-motion: reduce) {
+  .bw-flicker, .bw-pulse, .bw-bob, .bw-step, .bw-sweep, .bw-drift, .bw-rain, .bw-flash, .bw-scroll, .bw-bar.danger > i { animation: none; }
+  .bw-btn, .bw-bar > i { transition: none; }
+}

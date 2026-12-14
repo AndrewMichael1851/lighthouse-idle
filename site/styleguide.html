@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Brasswick style guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&amp;family=Alegreya+Sans:ital,wght@0,400;0,700;1,400&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/components.css">
+<style>
+/* Page layout for the guide only. Colours, type and motion still come from tokens. */
+body { margin: 0; }
+main { max-width: 420px; margin: 0 auto; padding: var(--s-4); display: grid; gap: var(--s-6); }
+section { display: grid; gap: var(--s-3); }
+p { margin: 0; color: var(--c-text-dim); }
+code { font-size: var(--t-xs); color: var(--c-text-dim); }
+.sws { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.sw { display: grid; grid-template-columns: 28px 1fr; column-gap: var(--s-2); align-items: center; }
+.sw i { grid-row: span 2; width: 28px; height: 28px; border: var(--border) solid var(--c-line); border-radius: var(--r-sm); }
+.sw small { font-size: var(--t-xs); }
+.ty { display: grid; gap: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.stack { display: grid; gap: var(--s-2); }
+.scene { display: block; width: 100%; height: auto; }
+.strip { display: block; width: 100%; height: 44px; background: var(--c-void); border: var(--border) solid var(--c-panel-edge); }
+.f-sky { fill: var(--c-sky); } .f-flash { fill: var(--c-flash); } .f-moon { fill: var(--c-moon); } .f-beam { fill: var(--c-beam); }
+.f-lamp, .bw-portrait .lamp { fill: var(--c-lamp); } .f-track { fill: var(--c-track); } .f-stone { fill: var(--c-stone); }
+.f-sea { fill: var(--c-sea); } .f-fog { fill: var(--c-fog); } .f-fog-near { fill: var(--c-fog-near); } .s-line { stroke: var(--c-line); }
+.s-moon { stroke: var(--c-moon); } .bw-portrait .hole, .bw-portrait .lens { fill: var(--c-oxblood); } .bw-portrait .lens { stroke: var(--c-lamp); }
+.arch { fill: none; stroke: var(--c-panel-edge); stroke-width: 3; } .fig { fill: var(--c-track); }
+</style>
+</head>
+<body class="bw-screen">
+<header class="bw-topbar"><h1 class="bw-title"><i class="bw-diamond"></i>Brasswick style guide</h1><span class="bw-stat">1,240 <small>coin</small></span></header>
+<main>
+<p>The live reference for the Brass and soot look. Rules and reasons: docs/DESIGN_SYSTEM.md in the repo. Values: css/tokens.css. Pieces: css/components.css.</p>
+
+<section><h2 class="bw-heading"><i class="bw-diamond"></i>Colour</h2><div class="sws"><div class="sw"><i style="background: var(--c-void)"></i><code>--c-void</code><small>Nav, strips</small></div><div class="sw"><i style="background: var(--c-bg)"></i><code>--c-bg</code><small>Screen</small></div><div class="sw"><i style="background: var(--c-panel)"></i><code>--c-panel</code><small>Panels</small></div><div class="sw"><i style="background: var(--c-panel-edge)"></i><code>--c-panel-edge</code><small>Inner frame</small></div><div class="sw"><i style="background: var(--c-line)"></i><code>--c-line</code><small>Borders, rules</small></div><div class="sw"><i style="background: var(--c-text)"></i><code>--c-text</code><small>Body text</small></div><div class="sw"><i style="background: var(--c-text-dim)"></i><code>--c-text-dim</code><small>Secondary text</small></div><div class="sw"><i style="background: var(--c-brass)"></i><code>--c-brass</code><small>Headings, active, primary</small></div><div class="sw"><i style="background: var(--c-lamp)"></i><code>--c-lamp</code><small>Light sources only</small></div><div class="sw"><i style="background: var(--c-oxblood)"></i><code>--c-oxblood</code><small>Portrait ground</small></div><div class="sw"><i style="background: var(--c-ok)"></i><code>--c-ok</code><small>Steady, gains</small></div><div class="sw"><i style="background: var(--c-danger)"></i><code>--c-danger</code><small>Shaken, losses</small></div></div></section>
+
+<section><h2 class="bw-heading"><i class="bw-diamond"></i>Type</h2><p>Cinzel for names, headings and labels. Alegreya Sans for everything you read. Italics only for things that happened.</p><div class="ty"><code>--t-2xl</code><span style="font: var(--w-bold) var(--t-2xl)/1.2 var(--f-display)">Beacon lit</span></div><div class="ty"><code>--t-xl</code><span style="font: var(--w-bold) var(--t-xl)/1.2 var(--f-display)">Brasswick Light</span></div><div class="ty"><code>--t-lg</code><span style="font: var(--w-bold) var(--t-lg)/1.2 var(--f-display)">The Drowned Chapel</span></div><div class="ty"><code>--t-md</code><span style="font: var(--w-bold) var(--t-md)/1.2 var(--f-body)">Body text for reports and descriptions.</span></div><div class="ty"><code>--t-sm</code><span style="font: var(--w-bold) var(--t-sm)/1.2 var(--f-body)">Labels, log lines and secondary text.</span></div><div class="ty"><code>--t-xs</code><span style="font: var(--w-bold) var(--t-xs)/1.2 var(--f-body)">Meta lines under bars</span></div></section>
+
+<section><h2 class="bw-heading"><i class="bw-diamond"></i>Scene</h2><svg class="scene" viewBox="0 25 390 185" role="img" aria-label="Lighthouse beam sweeping over a stormy, foggy sea">
+<rect y="0" width="390" height="210" class="f-sky"/>
+<rect width="390" height="210" class="bw-flash f-flash"/>
+<circle cx="330" cy="40" r="16" class="f-moon" opacity=".5"/>
+<g class="bw-sweep" style="--origin: 125px 40px"><path d="M125 38 L400 0 L400 70 Z" class="f-beam" opacity=".32"/><path d="M125 38 L400 14 L400 52 Z" class="f-lamp" opacity=".22"/></g>
+<path d="M0 136 C40 114 70 108 96 112 L116 90 L134 90 L150 116 C190 122 230 144 260 154 L390 154 L390 210 L0 210 Z" class="f-track"/>
+<rect x="114" y="46" width="22" height="46" class="f-stone"/><rect x="110" y="34" width="30" height="13" class="f-stone s-line"/>
+<rect x="116" y="36" width="18" height="9" class="f-lamp bw-flicker"/><path d="M107 34 L125 20 L143 34 Z" class="f-stone s-line"/>
+<rect x="128" y="80" width="5" height="7" class="f-lamp bw-flicker"/>
+<g class="bw-bob"><path d="M300 156 l12 -20 l4 20 z M298 156h26l-3 5h-20z" class="f-stone"/></g>
+<rect y="154" width="390" height="56" class="f-sea"/>
+<g class="bw-drift"><path d="M0 162 C60 154 120 170 190 160 C260 150 320 168 390 158 C460 150 520 166 580 160 C650 152 720 168 780 158 L780 210 L0 210 Z" class="f-fog" opacity=".65"/></g>
+<g class="bw-drift near"><path d="M0 182 C80 174 150 190 230 178 C300 168 350 184 390 176 C470 168 540 186 620 176 C690 168 740 184 780 176 L780 210 L0 210 Z" class="f-fog-near" opacity=".85"/></g>
+<g class="bw-rain s-moon" opacity=".35"><path d="M20 10l-6 14"/><path d="M60 40l-6 14"/><path d="M95 5l-6 14"/><path d="M150 30l-6 14"/><path d="M190 8l-6 14"/><path d="M230 50l-6 14"/><path d="M270 20l-6 14"/><path d="M310 60l-6 14"/><path d="M350 15l-6 14"/><path d="M380 45l-6 14"/><path d="M40 80l-6 14"/><path d="M120 70l-6 14"/><path d="M210 95l-6 14"/><path d="M290 85l-6 14"/><path d="M370 100l-6 14"/><path d="M80 120l-6 14"/></g>
+</svg><p>Flat silhouette layers: sky, beam, land, tower, sea, fog, rain. Only light sources use the lamp colour.</p></section>
+
+<section><h2 class="bw-heading"><i class="bw-diamond"></i>Expedition card</h2>
+<div class="bw-panel stack">
+<div class="row" style="justify-content: space-between"><h3 class="bw-panel-title">The Drowned Chapel</h3><span class="bw-stat"><small>2h 14m left</small></span></div>
+<svg class="strip" viewBox="0 0 330 44" aria-hidden="true"><g class="bw-scroll"><path class="arch" d="M0 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M44 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M88 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M132 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M176 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M220 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M264 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M308 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M352 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M396 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M440 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M484 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M528 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M572 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M616 44V18a14 14 0 0 1 28 0v26"/><path class="arch" d="M660 44V18a14 14 0 0 1 28 0v26"/></g>
+<circle cx="144" cy="26" r="26" class="f-lamp bw-flicker" opacity=".18"/><circle cx="144" cy="26" r="12" class="f-lamp bw-flicker" opacity=".25"/>
+<g class="bw-step fig" style="animation-delay: -0ms"><circle cx="120" cy="24" r="3.5"/><path d="M116 40v-10a4 4 0 0 1 8 0v10z"/></g><g class="bw-step fig" style="animation-delay: -150ms"><circle cx="140" cy="24" r="3.5"/><path d="M136 40v-10a4 4 0 0 1 8 0v10z"/></g><g class="bw-step fig" style="animation-delay: -300ms"><circle cx="160" cy="24" r="3.5"/><path d="M156 40v-10a4 4 0 0 1 8 0v10z"/></g><g class="bw-step fig" style="animation-delay: -450ms"><circle cx="180" cy="24" r="3.5"/><path d="M176 40v-10a4 4 0 0 1 8 0v10z"/></g>
+<rect x="143" y="25" width="3" height="4" class="f-lamp bw-flicker"/></svg>
+<div class="row"><span class="bw-label">Light</span><div class="bw-bar solid" style="flex: 1" role="meter" aria-label="Lantern light" aria-valuemin="0" aria-valuemax="100" aria-valuenow="64"><i class="bw-flicker" style="--v: 64%"></i></div><span class="bw-stat"><small>64%</small></span></div>
+<ul class="bw-log"><li><span class="bw-label">Room 5</span><span>Odo kept the lamp lit in the flooded nave.</span></li><li><span class="bw-label">Room 4</span><span class="bad">Tam flinched at black water. Strain +12.</span></li><li><span class="bw-label">Room 3</span><span class="good">Found a brass reliquary. +2 brass.</span></li></ul>
+</div></section>
+
+<section><h2 class="bw-heading"><i class="bw-diamond"></i>Heroes</h2>
+<p>Strain colours: steady under 50, uneasy 50 to 74, shaken at 75 and up (pulses, tagged).</p>
+<div class="bw-panel bw-hero"><svg class="bw-portrait" viewBox="0 0 40 40" aria-hidden="true"><path d="M12 40c0-9 4-14 8-14s8 5 8 14z"/><circle cx="20" cy="18" r="6"/><path d="M11 14h18l-3-4h-12z"/><path d="M32 4v30" stroke="currentColor" stroke-width="2"/><path d="M29 8l3-5 3 5z"/></svg>
+<div class="bw-hero-body"><div class="bw-hero-name"><b>Mara Venn</b><span>Harpooner</span></div>
+<div class="bw-bar ok" role="meter" aria-label="Mara Venn strain" aria-valuemin="0" aria-valuemax="100" aria-valuenow="32"><i style="--v: 32%"></i></div>
+<div class="bw-meta"><span>Strain 32</span><span class="bw-chip good">Steady hands</span></div></div></div>
+<div class="bw-panel bw-hero"><svg class="bw-portrait" viewBox="0 0 40 40" aria-hidden="true"><path d="M11 40c0-9 4-14 9-14s9 5 9 14z"/><circle cx="20" cy="18" r="6"/><path d="M13 13c2-6 12-6 14 0z"/><rect x="28" y="24" width="7" height="9" rx="1" class="bw-flicker lamp"/><path d="M29 24h5l-1-3h-3z"/></svg>
+<div class="bw-hero-body"><div class="bw-hero-name"><b>Odo Pike</b><span>Lamplighter</span></div>
+<div class="bw-bar warn" role="meter" aria-label="Odo Pike strain" aria-valuemin="0" aria-valuemax="100" aria-valuenow="58"><i style="--v: 58%"></i></div>
+<div class="bw-meta"><span>Strain 58</span><span class="bw-chip good">Hums shanties</span></div></div></div>
+<div class="bw-panel bw-hero"><svg class="bw-portrait" viewBox="0 0 40 40" aria-hidden="true"><path d="M9 40c0-12 4-26 11-28s11 16 11 28z"/><ellipse cx="20" cy="22" rx="4" ry="5" class="hole"/><path d="M19 30h2v6h-2zM17 32h6v2h-6z" class="hole"/></svg>
+<div class="bw-hero-body"><div class="bw-hero-name"><b>Sister Hale</b><span>Chaplain</span></div>
+<div class="bw-bar ok" role="meter" aria-label="Sister Hale strain" aria-valuemin="0" aria-valuemax="100" aria-valuenow="12"><i style="--v: 12%"></i></div>
+<div class="bw-meta"><span>Strain 12</span><span class="bw-chip good">Sees in the dark</span></div></div></div>
+<div class="bw-panel bw-hero"><svg class="bw-portrait" viewBox="0 0 40 40" aria-hidden="true"><path d="M11 40c0-9 4-14 9-14s9 5 9 14z"/><circle cx="20" cy="18" r="7"/><circle cx="17" cy="17" r="2.5" class="lens"/><circle cx="23" cy="17" r="2.5" class="lens"/><path d="M12 12l16-2v3l-16 2z"/></svg>
+<div class="bw-hero-body"><div class="bw-hero-name"><b>Tam Rook</b><span>Tinker-gunner</span><span class="bw-tag">Shaken</span></div>
+<div class="bw-bar danger" role="meter" aria-label="Tam Rook strain" aria-valuemin="0" aria-valuemax="100" aria-valuenow="81"><i style="--v: 81%"></i></div>
+<div class="bw-meta"><span>Strain 81</span><span class="bw-chip bad">Fears deep water</span></div></div></div></section>
+
+<section><h2 class="bw-heading"><i class="bw-diamond"></i>Buttons and chips</h2>
+<div class="row"><button class="bw-btn primary" type="button">Send party</button><button class="bw-btn" type="button">Pack supplies</button><button class="bw-btn danger" type="button">Recall</button><button class="bw-btn" type="button" disabled>Locked</button></div>
+<div class="row"><span class="bw-chip good">Steady hands</span><span class="bw-chip bad">Fears deep water</span><span class="bw-chip">Hums shanties</span><span class="bw-tag">Shaken</span><span class="bw-tag ok">Rested</span></div>
+</section>
+
+<section><h2 class="bw-heading"><i class="bw-diamond"></i>Navigation</h2><nav class="bw-nav" aria-label="Example tabs"><button type="button" aria-current="page"><svg class="bw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button><button type="button"><svg class="bw-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M10 20c0-3 3-5 6-5s6 2 6 5"/></svg>Party</button><button type="button"><svg class="bw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V10l5-4 5 4v10M13 20v-6l4-3 4 3v6M2 20h20"/></svg>Town</button><button type="button"><svg class="bw-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l2 4H7z"/><rect x="8" y="7" width="8" height="9"/><path d="M10 16v3h4v-3M12 10v3"/></svg>Lamp</button></nav></section>
+</main>
+</body>
+</html>

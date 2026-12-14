@@ -14,3 +14,4 @@ jobs:
       # Same as `npm run build` (what Cloudflare runs before each deploy); needs no npm install.
       - run: node --check site/js/data.js && node --check site/js/game.js && node --check site/sw.js
       - run: node scripts/check-content.mjs
+      - run: node scripts/check-design.mjs

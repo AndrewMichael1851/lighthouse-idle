@@ -1,0 +1,93 @@
+/* Brasswick design tokens: "Brass and soot".
+   The single source of truth for colour, type, spacing, shape, size and motion in the new game UI.
+   Rules for using them: docs/DESIGN_SYSTEM.md. Live examples: site/styleguide.html.
+   Change a value here, never in a component. Add a token here before using a new value anywhere.
+   scripts/check-design.mjs fails the build if a file outside this one uses a raw colour, font or duration. */
+:root {
+  color-scheme: dark;
+
+  /* Grounds, darkest first */
+  --c-void: #050506;        /* nav bar, strips, bar tracks' surround */
+  --c-bg: #09090a;          /* screen background */
+  --c-panel: #111113;       /* panels and cards */
+  --c-panel-edge: #1e1910;  /* inner frame line of a panel, bar borders */
+  --c-track: #000000;       /* empty part of a bar */
+
+  /* Lines and text */
+  --c-line: #4d3e24;        /* outer panel border, rules, dim ornaments */
+  --c-text: #ece6da;        /* body text */
+  --c-text-dim: #a39b8d;    /* secondary text, labels, inactive nav */
+
+  /* The light: brass marks what matters, lamp marks a light source */
+  --c-brass: #d6ad62;       /* headings, active state, primary buttons, key numbers */
+  --c-lamp: #f0c060;        /* only for things that glow: lamps, lanterns, windows, fire */
+  --c-oxblood: #3a1310;     /* portrait ground, danger button ground */
+
+  /* States */
+  --c-ok: #7d9a6a;          /* steady, safe, gained */
+  --c-warn: #d6ad62;        /* uneasy, low supplies (same as brass on purpose) */
+  --c-danger: #de5b48;      /* shaken, losses, storm warnings */
+
+  /* Scene palette (illustration only, never for UI) */
+  --c-sky: #0d0e11;
+  --c-sea: #121418;
+  --c-stone: #1d1d21;
+  --c-fog: #33363c;
+  --c-fog-near: #3e4148;
+  --c-moon: #8f8a80;
+  --c-beam: #c99a4a;
+  --c-flash: #cfd6e0;
+
+  /* Type */
+  --f-display: 'Cinzel', 'Times New Roman', serif;      /* headings, labels, nav, names */
+  --f-body: 'Alegreya Sans', system-ui, sans-serif;     /* everything else */
+  --t-xs: 11px;   /* meta lines under bars */
+  --t-sm: 12px;   /* labels, log lines, secondary text */
+  --t-md: 14px;   /* body */
+  --t-lg: 16px;   /* card titles */
+  --t-xl: 19px;   /* screen title */
+  --t-2xl: 24px;  /* rare: big moments (boss, beacon lit) */
+  --lh-tight: 1.15;
+  --lh-body: 1.4;
+  --ls-caps: 0.12em;  /* letter spacing for uppercase display labels */
+  --w-bold: 700;
+
+  /* Space: a 4px grid */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  /* Shape */
+  --r-sm: 2px;   /* portraits, chips */
+  --r-md: 3px;   /* panels, buttons */
+  --border: 1px;
+
+  /* Sizes */
+  --tap: 44px;        /* smallest thing a thumb presses */
+  --nav-h: 56px;
+  --icon: 22px;
+  --portrait: 40px;
+  --bar-h: 6px;
+  --rivet: 4px;
+  --ornament: 8px;    /* diamond size */
+
+  /* Motion */
+  --dur-tap: 120ms;     /* press feedback */
+  --dur-ui: 200ms;      /* panels opening, tab change */
+  --dur-step: 500ms;    /* walking figures */
+  --dur-pulse: 1.4s;    /* danger pulse */
+  --dur-flicker: 2.3s;  /* lamps and lanterns */
+  --dur-rain: 0.6s;
+  --dur-bob: 3s;        /* boats, hanging signs */
+  --dur-scroll: 5s;     /* expedition strip */
+  --dur-sweep: 7s;      /* lighthouse beam */
+  --dur-flash: 9s;      /* lightning cycle */
+  --dur-drift: 26s;     /* far fog */
+  --dur-drift-near: 17s;/* near fog */
+  --ease-ui: cubic-bezier(.2, .7, .2, 1);
+  --ease-sway: ease-in-out;
+}

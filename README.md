@@ -14,6 +14,7 @@ To install on an iPhone: open the link in Safari, tap Share, then Add to Home Sc
 |---|---|
 | [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | What the game is, the design decisions behind it, how each system plays, the numbers, and what's next |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it's built: files, game state and saves, the loop, offline progress, the defense simulation, the pixel scene, the service worker |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | The Brass and soot design system: colour, type, ornament, motion, components, game feel and tone rules, and what the design check enforces |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Where everything lives (GitHub, Cloudflare, GitHub Pages), how a release goes out, and how to redo each piece |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How changes are made: branches and pull requests, checks, the release checklist, and rules that keep saves safe |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
