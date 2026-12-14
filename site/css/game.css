@@ -4,7 +4,7 @@
 html, body { height: 100%; margin: 0; background: var(--c-void); overscroll-behavior: none; }
 body { -webkit-text-size-adjust: 100%; user-select: none; -webkit-user-select: none; }
 button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
-#app { position: fixed; inset: 0; display: grid; grid-template-rows: auto auto 1fr auto; max-width: 560px; margin: 0 auto; background: inherit; }
+#app { position: fixed; inset: 0; display: grid; grid-template-rows: auto auto auto 1fr auto; max-width: 560px; margin: 0 auto; background: inherit; }
 #top { padding-top: calc(env(safe-area-inset-top, 0px) + var(--s-3)); }
 #top .stats { display: flex; gap: var(--s-3); }
 #top .oilc b { color: var(--c-brass); }
@@ -88,7 +88,9 @@ a { color: var(--c-brass); }
 .fogband span { font: var(--t-xs)/1 var(--f-display); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--c-text-dim); }
 
 /* Building cards */
+.bcard { position: relative; }
 .bcard.shut { opacity: .6; }
+.bcard .upg { display: flex; flex-direction: column; gap: var(--s-1); }
 .bcard .upg { border-top: var(--border) solid var(--c-panel-edge); padding-top: var(--s-2); }
 .gear { border-top: var(--border) solid var(--c-panel-edge); padding-top: var(--s-2); display: grid; gap: var(--s-1); }
 

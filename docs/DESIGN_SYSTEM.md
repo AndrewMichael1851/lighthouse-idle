@@ -94,6 +94,9 @@ Ornament makes it feel made by hand. It stays small and in a few fixed places.
 | Rain, lightning | `.bw-rain`, `.bw-flash` | `--dur-rain`, `--dur-flash` | Storm screens and storm nights only |
 | Boats, signs | `.bw-bob` | `--dur-bob` | |
 | Walking party | `.bw-step`, `.bw-scroll` | `--dur-step`, `--dur-scroll` | Only while a run is under way |
+| Work flat out | `.bw-bar-flow` | `--dur-flow` | Stripes run along a full bar when batches come faster than about one every 1.5s |
+| A gain floats up | `.bw-float` | `--dur-float` | One per building per 0.7s at most, on the Town screen only |
+| Ledger rows appear | `.bw-ledger li` with `--i` | `--dur-reward` | Staggered 80ms a row; the welcome back report |
 
 - Use the shared classes. Never write new keyframes in a screen's own CSS; add them to `components.css` with a token.
 - Ambient loops last 2 seconds or more, except rain and footsteps.
@@ -114,6 +117,12 @@ All live in `components.css`, are shown in the style guide, and start with `bw-`
 | Button | `.bw-btn` + `.primary` / `.danger` | One primary per screen. Danger only for recall or abandon |
 | Bar | `.bw-bar` + `.ok` / `.warn` / `.danger` / `.solid`, fill `<i style="--v: 58%">` | Strain, light, progress. Give it `role="meter"` and values |
 | Meta line | `.bw-meta` | The small line under a bar |
+| Live bar | `.bw-bar-live`, `.bw-bar-flow` (on a `.bw-bar`) | A bar moved every frame (no easing, so it can snap back to empty); a full bar that is working flat out |
+| Cycle, saving up | `.bw-cycle`, `.bw-save` | A bar plus a meta line: a building's next batch ("Next in 7s", rate on the right), or how far along a cost is ("Ready in about 4m" or what to do) |
+| Rate | `.bw-rate` + `.good` / `.bad` | The change a minute under a stored amount |
+| Float | `.bw-float` | "+2 fish" rising off the card that made it; the card needs `position: relative` |
+| Next up | `.bw-next`, `.bw-next-item` + `.good` / `.bad` | The strip under the scene: the next three things to happen, each a button to its screen |
+| Ledger | `.bw-ledger` | Icon, name, amount rows; the welcome back report |
 | Label, tag, chip | `.bw-label`, `.bw-tag`, `.bw-chip` + `.good` / `.bad` | Labels, short states (SHAKEN), quirks |
 | Portrait | `.bw-portrait` | Hero faces |
 | Hero row | `.bw-hero` (+ `.bw-panel`) | Roster and party lists |
@@ -122,7 +131,7 @@ All live in `components.css`, are shown in the style guide, and start with `bw-`
 
 ## Screen anatomy
 
-From top to bottom: safe area, top bar, scene (Map and Lamp screens show it larger), one scrolling content area, bottom nav. Only the content area scrolls. A modal sheet rises from the bottom, is at most 85% of the screen tall, and always has a close button at the top right as well as a tap-outside close.
+From top to bottom: safe area, top bar, scene (Map and Lamp screens show it larger), the Next up strip, one scrolling content area, bottom nav. Only the content area scrolls. A modal sheet rises from the bottom, is at most 85% of the screen tall, and always has a close button at the top right as well as a tap-outside close.
 
 ## How it plays: interaction and game feel
 
@@ -131,6 +140,8 @@ These are the rules for making it fun and rewarding, drawn from idle game practi
 - **Instant feedback.** Every tap changes something on screen within 100ms: a press, a number, a sound-free flash. Nothing waits on a spinner.
 - **Always something to do, never something you must do.** Opening the game should offer a clear next step (a party to collect, a building to upgrade), but nothing decays or is lost for not acting.
 - **Many clocks.** Mix short timers (15 to 30 minute runs, quick crafts) with long ones (8 hour expeditions, building upgrades), so both quick check-ins and long absences pay off.
+- **Show every clock.** Anything that will happen on its own shows when: a cycle bar on each working building, a countdown in the Next up strip, a saving-up bar under each cost you can't pay yet. A cost that work alone won't cover says what to do instead ("sell stores on the quay"), never just greys out.
+- **Show the flow.** Stores show the change a minute from town work and turn red when falling. Finished batches float up off their building. A tab gets a dot when something there is waiting: a party home, idle villagers, a building or lamp you can now afford, a recruit you can hire.
 - **The welcome back report.** After time away, open with one report: what came home, who is strained, what finished. Big gains first, then problems, then the suggested next step. One tap collects everything.
 - **Goals at three distances.** At any moment the player can see a next minute goal (finish this craft), a next session goal (clear this tile) and a long goal (light the next beacon, raise the lamp). The Map screen always shows the next beacon.
 - **Costs grow, rewards grow faster in steps.** Upgrade costs grow smoothly (about x1.15 a level). Every 10 levels or each new tier brings a visible jump: a new ability, a new building, a new tile type. Avoid long stretches where nothing new appears.

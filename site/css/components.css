@@ -74,6 +74,36 @@
 .bw-nav button[aria-current="page"] { color: var(--c-brass); border-top-color: var(--c-brass); }
 .bw-icon { width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 
+/* Live progress. bw-bar-live: a bar moved every frame (no easing, so it can snap back to empty).
+   bw-bar-flow: full bar with stripes running, for work too fast to show as cycles.
+   bw-cycle / bw-save: a bar with a meta line under it (a building's next batch; saving up for a cost). */
+.bw-bar-live > i { transition: none; }
+.bw-bar-flow { --bar-c: var(--c-brass); }
+.bw-bar-flow > i { width: 100%; background-size: 18px 100%; animation: bw-flow var(--dur-flow) linear infinite; }
+.bw-cycle, .bw-save { display: flex; flex-direction: column; gap: var(--s-1); }
+.bw-save .bw-bar { height: 3px; }
+/* A gain floating up off the card that made it. The parent needs position: relative. */
+.bw-float { position: absolute; right: var(--s-4); top: var(--s-3); display: inline-flex; align-items: center; gap: 2px; font-size: var(--t-sm); font-weight: var(--w-bold); color: var(--c-lamp); pointer-events: none; animation: bw-float var(--dur-float) var(--ease-ui) forwards; }
+.bw-float .bw-icon { width: 14px; height: 14px; color: var(--c-lamp); }
+/* A per-minute rate under a number. */
+.bw-rate { font-size: 10px; font-variant-numeric: tabular-nums; color: var(--c-text-dim); min-height: 12px; }
+.bw-rate.good { color: var(--c-ok); }
+.bw-rate.bad { color: var(--c-danger); }
+/* Next up: a strip of the soonest events, under the scene. Each item jumps to its screen. */
+.bw-next { display: flex; gap: var(--s-1); padding: var(--s-1) var(--s-4); background: var(--c-void); border-bottom: var(--border) solid var(--c-panel-edge); overflow-x: auto; scrollbar-width: none; min-height: 34px; }
+.bw-next-item { flex: none; display: inline-flex; align-items: center; gap: var(--s-1); min-height: 26px; padding: 0 var(--s-2); background: var(--c-panel); border: var(--border) solid var(--c-line); border-radius: var(--r-sm); font-size: var(--t-xs); color: var(--c-text-dim); font-variant-numeric: tabular-nums; }
+.bw-next-item span { color: var(--c-text); }
+.bw-next-item.good { border-color: var(--c-ok); color: var(--c-ok); }
+.bw-next-item.bad { border-color: var(--c-danger); color: var(--c-danger); }
+/* Ledger: rows of what came in, revealed one after another (set --i on each row). */
+.bw-ledger { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: var(--border) solid var(--c-panel-edge); }
+.bw-ledger li { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) 0; border-bottom: var(--border) solid var(--c-panel-edge); font-size: var(--t-sm); animation: bw-rise var(--dur-reward) var(--ease-ui) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.bw-ledger li span { flex: 1; }
+.bw-ledger li b { font-variant-numeric: tabular-nums; color: var(--c-brass); }
+.bw-ledger li .bw-icon { width: 16px; height: 16px; color: var(--c-brass); }
+.bw-ledger li.good, .bw-ledger li.good b, .bw-ledger li.good .bw-icon { color: var(--c-ok); }
+.bw-ledger li.bad, .bw-ledger li.bad b, .bw-ledger li.bad .bw-icon { color: var(--c-danger); }
+
 /* Ambient motion. Use these classes; never write new keyframes in a screen's own CSS. */
 .bw-flicker { animation: bw-flicker var(--dur-flicker) steps(1) infinite; }
 .bw-pulse { animation: bw-pulse var(--dur-pulse) var(--ease-sway) infinite; }
@@ -96,10 +126,14 @@
 @keyframes bw-rain { from { transform: translate(0, -20px) } to { transform: translate(-8px, 20px) } }
 @keyframes bw-flash { 0%, 91%, 95%, 100% { opacity: 0 } 92% { opacity: .35 } 93% { opacity: .05 } 94% { opacity: .25 } }
 @keyframes bw-scroll { to { transform: translateX(-44px) } }
+@keyframes bw-flow { to { background-position: 18px 0 } }
+@keyframes bw-float { from { opacity: 0; transform: translateY(4px) } 20% { opacity: 1 } to { opacity: 0; transform: translateY(-22px) } }
+@keyframes bw-rise { from { opacity: 0; transform: translateY(6px) } }
 @keyframes bw-glint { 0% { filter: brightness(1) } 30% { filter: brightness(1.6) } 100% { filter: brightness(1) } }
 
 /* Respect the phone's Reduce Motion setting: everything holds still, the game still works. */
 @media (prefers-reduced-motion: reduce) {
-  .bw-flicker, .bw-pulse, .bw-bob, .bw-step, .bw-sweep, .bw-drift, .bw-rain, .bw-flash, .bw-scroll, .bw-glint, .bw-bar.danger > i { animation: none; }
+  .bw-flicker, .bw-pulse, .bw-bob, .bw-step, .bw-sweep, .bw-drift, .bw-rain, .bw-flash, .bw-scroll, .bw-glint, .bw-bar.danger > i, .bw-bar-flow > i, .bw-ledger li { animation: none; }
+  .bw-float { animation: none; opacity: .9; }
   .bw-btn, .bw-bar > i { transition: none; }
 }

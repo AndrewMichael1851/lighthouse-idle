@@ -72,6 +72,40 @@ const popCap = () => 3 + S.b.cottages.lv * BM.cottages.houses;
 const idle = () => S.pop - workers();
 const period = id => BM[id].make.t * 1000 * 0.92 ** (S.b[id].lv - 1) * (S.damaged[id] > now() ? 2 : 1);
 const buildCost = id => scaleCost(BM[id].base, BM[id].grow, S.b[id].lv + 1);
+// What town work adds or uses each minute, as the stores stand now. A building short of an input
+// runs only as fast as that input comes in. Expeditions and storms are not counted.
+function rates() {
+  const make = {}, use = {}, full = [];
+  for (const b of BUILDINGS) {
+    const st = S.b[b.id];
+    if (!b.make || !st.w || !st.lv) continue;
+    const per = 60e3 * st.w / period(b.id);
+    full.push([b, per]);
+    for (const [k, q] of Object.entries(b.make.out)) make[k] = (make[k] || 0) + q * per;
+    for (const [k, q] of Object.entries(b.make.in)) use[k] = (use[k] || 0) + q * per;
+  }
+  const r = {}, run = {};
+  for (const [b, per] of full) {
+    let f = 1;
+    for (const [k, q] of Object.entries(b.make.in)) if (have(k) < q) f = Math.min(f, (make[k] || 0) / (use[k] || 1));
+    run[b.id] = f;
+    for (const [k, q] of Object.entries(b.make.out)) r[k] = (r[k] || 0) + q * per * f;
+    for (const [k, q] of Object.entries(b.make.in)) r[k] = (r[k] || 0) - q * per * f;
+    if (b.make.bonus) r[b.make.bonus[0]] = (r[b.make.bonus[0]] || 0) + b.make.bonus[1] * per * f;
+  }
+  return { r, run };
+}
+const MADE = new Set(BUILDINGS.flatMap(b => b.make ? [...Object.keys(b.make.out), ...(b.make.bonus ? [b.make.bonus[0]] : [])] : []));
+// How far along a cost is, and when town work alone will cover it.
+function saving(cost, r = rates().r) {
+  let frac = 1, eta = 0; const stuck = [];
+  for (const [k, n] of Object.entries(cost)) {
+    const h = have(k); if (h >= n) continue;
+    frac = Math.min(frac, h / n);
+    if ((r[k] || 0) > 0) eta = Math.max(eta, (n - h) / r[k] * 60e3); else stuck.push(k);
+  }
+  return { frac, eta, stuck };
+}
 function beds() {
   const out = [];
   for (const [id, mult] of [['chapel', 5], ['infirmary', 3], ['tavern', 3]]) for (let i = 0; i < (BM[id].beds || 0) * S.b[id].lv; i++) out.push({ id, mult });
@@ -90,11 +124,11 @@ function produce(ms) {
     st.acc = n ? st.acc - n * p : Math.min(st.acc, p);
     if (!n) continue;
     for (const [k, q] of Object.entries(b.make.in)) add(k, -q * n);
-    for (const [k, q] of Object.entries(b.make.out)) add(k, q * n);
+    for (const [k, q] of Object.entries(b.make.out)) { add(k, q * n); if (!OFF) POPS[b.id] = (POPS[b.id] || 0) + q * n; }
     if (b.make.bonus) { const [k, ch] = b.make.bonus; let got = 0; for (let i = 0; i < Math.min(n, 400); i++) if (Math.random() < ch) got++; if (n > 400) got = Math.round(n * ch); add(k, got); }
   }
   // villagers arrive one at a time
-  if (S.pop < popCap()) { S.popAcc += ms; while (S.popAcc >= 180e3 && S.pop < popCap()) { S.popAcc -= 180e3; S.pop++; if (!OFF) toast('A new villager has moved into the cottages'); } }
+  if (S.pop < popCap()) { S.popAcc += ms; while (S.popAcc >= 180e3 && S.pop < popCap()) { S.popAcc -= 180e3; S.pop++; dirty = true; if (!OFF) toast('A new villager has moved into the cottages'); } }
   else S.popAcc = 0;
 }
 function recover(ms) {
@@ -357,6 +391,7 @@ const goal = () => GOALS[S.goal];
 const goalDone = () => goal() && GOAL_DONE[goal().id] && GOAL_DONE[goal().id]();
 
 // ---------- time ----------
+const POPS = {}; // gains made since the last float-up, by building
 let OFF = false, dirty = true, CUR = 0; // CUR: the moment the offline catch-up has reached
 function step(ms) {
   produce(ms); recover(ms);
@@ -384,7 +419,7 @@ function catchUp(ms) {
   OFF = false;
   const gains = Object.keys(RES).map(k => [k, have(k) - (before.res[k] || 0)]).filter(x => Math.abs(x[1]) >= 1);
   const home = S.runs.filter(r => !r.done && now() >= r.end);
-  if (ms >= 60e3 && (gains.length || home.length || S.st.storms > before.storms)) openSheet({ k:'welcome', ms, gains, storm:S.st.storms > before.storms });
+  if (ms >= 60e3 && (gains.length || home.length || S.st.storms > before.storms)) openSheet({ k:'welcome', ms, gains, storm:S.st.storms > before.storms, storms:S.st.storms - before.storms });
   dirty = true; save();
 }
 let lastT = now();
@@ -448,6 +483,7 @@ function drawFoes() {
 
 // ---------- UI ----------
 const U = { page:'map', sheet:null };
+let RT = { r:{}, run:{} }; // town rates, refreshed every second
 const nav = [['map', 'Map', '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>'],
   ['party', 'Party', '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M10 20c0-3 3-5 6-5s6 2 6 5"/>'],
   ['town', 'Town', '<path d="M3 20V10l5-4 5 4v10M13 20v-6l4-3 4 3v6M2 20h20"/>'],
@@ -456,7 +492,44 @@ const costHtml = c => `<span class="cost">${Object.entries(c).map(([k, n]) => `<
 const bar = (v, cls, label, extra = '') => `<div class="bw-bar ${cls}" role="meter" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}"${extra}><i style="--v: ${clamp(v, 0, 100)}%"></i></div>`;
 const heading = t => `<h2 class="bw-heading"><i class="bw-diamond"></i>${t}</h2>`;
 const timer = (end, pre = '') => `<span data-end="${end}" data-pre="${esc(pre)}">${pre}${dur(end - now())}</span>`;
+const perMin = v => { const a = Math.abs(v); return (v < 0 ? '−' : '+') + (a >= 100 ? fmt(a) : a >= 10 ? Math.round(a) : a >= 0.95 ? a.toFixed(1).replace(/\.0$/, '') : a.toFixed(2).replace(/0$/, '')) + '/m'; };
+const resList = ks => ks.map(k => RES[k].name.toLowerCase()).join(' and ');
+// The saving-up line under a cost you can't pay yet: how far along, and when town work covers it.
+function savingText(cost, r) {
+  const v = saving(cost, r);
+  if (v.stuck.length) {
+    const hint = k => k === 'coins' ? 'sell stores on the quay' : MADE.has(k) ? `put villagers on the ${BUILDINGS.find(b => b.make && (b.make.out[k] || (b.make.bonus && b.make.bonus[0] === k))).name.toLowerCase()}` : `bring ${RES[k].name.toLowerCase()} back from the fog`;
+    const tips = [...new Set(v.stuck.map(hint))].slice(0, 2).join(', and ');
+    return [v, `Short on ${resList(v.stuck)}: ${tips}.`];
+  }
+  return [v, `Ready in about ${dur(v.eta)}`];
+}
+function saveUp(cost) {
+  if (canPay(cost)) return '';
+  const [v, t] = savingText(cost, RT.r);
+  return `<div class="bw-save" data-cost="${esc(JSON.stringify(cost))}">${bar(v.frac * 100, 'solid', 'Saved toward this')}<span class="bw-meta"><span>${esc(t)}</span></span></div>`;
+}
+// The cycle bar on a working building: fills toward the next batch, flows when batches come faster than you can see.
+function cycleState(b, run) {
+  const st = S.b[b.id], p = period(b.id), step = p / st.w;
+  if ((run[b.id] ?? 1) < 0.02) return { mode:'stall', v:st.acc / p * 100 };
+  if (step < 1500) return { mode:'flow', v:100 };
+  return { mode:'cycle', v:clamp(st.acc / p * 100, 0, 100), left:(p - st.acc) / st.w };
+}
 
+// The Next up strip: the soonest things that will happen, so there's always a reason to look back in.
+function nextUp() {
+  const t = now(), items = [];
+  for (const r of S.runs) if (!r.done) items.push(t >= r.end ? { at:0, nav:'map', txt:'Party home', ready:true } : { at:r.end, nav:'map', txt:'Party back' });
+  if (goalDone()) items.push({ at:0, nav:'map', txt:'Log entry to claim', ready:true });
+  if (S.storm.sim) items.push({ at:0, nav:'lamp', txt:`Storm, wave ${S.storm.sim.wave}`, bad:true });
+  else if (stormOn()) items.push({ at:S.storm.next, nav:'lamp', txt:'Storm', bad:S.storm.next - t < STORM.warn * 1000 });
+  if (idle() > 0) items.push({ at:0, nav:'town', txt:`${idle()} idle`, ready:true });
+  else if (S.pop < popCap()) items.push({ at:t + 180e3 - S.popAcc, nav:'town', txt:'Villager' });
+  if (S.recruitAt > t) items.push({ at:S.recruitAt, nav:'party', txt:'New recruits' });
+  items.sort((a, b) => a.at - b.at);
+  return items.slice(0, 3).map(i => `<button type="button" class="bw-next-item${i.ready ? ' good' : ''}${i.bad ? ' bad' : ''}" data-nav="${i.nav}">${esc(i.txt)}${i.at ? ` ${timer(i.at)}` : ''}</button>`).join('');
+}
 function goalPanel() {
   const g = goal();
   if (!g) return '';
@@ -527,31 +600,45 @@ function buildingCard(b) {
   let body = `<p class="small dim">${esc(b.blurb)}</p>`;
   if (b.make && st.lv) {
     const p = period(b.id) / 1000, ins = Object.entries(b.make.in), out = Object.entries(b.make.out)[0];
-    const short = ins.some(([k, q]) => have(k) < q);
-    body += `<div class="row between"><span class="small">${resIc(out[0])} ${out[1]} ${esc(RES[out[0]].name.toLowerCase())} every ${p < 10 ? p.toFixed(1) : Math.round(p)}s each${ins.length ? ` from ${ins.map(([k, q]) => `${q} ${esc(RES[k].name.toLowerCase())}`).join(' + ')}` : ''}</span></div>
+    const { r, run } = RT;
+    body += `<div class="row between"><span class="small">${resIc(out[0])} ${out[1]} ${esc(RES[out[0]].name.toLowerCase())} every ${p < 10 ? p.toFixed(1) : Math.round(p)}s each${ins.length ? ` from ${ins.map(([k, q]) => `${q} ${esc(RES[k].name.toLowerCase())}`).join(' + ')}` : ''}</span></div>`;
+    if (st.w) {
+      const c = cycleState(b, run), made = out[1] * 60e3 * st.w / period(b.id) * (run[b.id] ?? 1);
+      const lack = ins.filter(([k, q]) => have(k) < q).map(e => e[0]);
+      body += `<div class="bw-cycle" data-cyc="${b.id}">${bar(c.v, c.mode === 'stall' ? 'danger' : c.mode === 'flow' ? '' : 'solid', `${b.name} progress`, ` data-mode="${c.mode}"`).replace('bw-bar ', `bw-bar ${c.mode === 'flow' ? 'bw-bar-flow ' : 'bw-bar-live '}`)}
+        <span class="bw-meta"><span data-cyct>${c.mode === 'stall' ? `Waiting for ${esc(resList(lack))}` : c.mode === 'flow' ? 'Working flat out' : `Next in ${dur(c.left)}`}</span><span>${c.mode === 'stall' ? '' : `${perMin(made)} ${esc(RES[out[0]].name.toLowerCase())}`}</span></span></div>`;
+    }
+    body += `
       <div class="row between"><span class="bw-label">Workers ${st.w} of ${slots(b.id)}</span><span class="stepper"><button class="bw-btn" data-work="${b.id}:-1" aria-label="One fewer worker" ${st.w ? '' : 'disabled'}>−</button><button class="bw-btn" data-work="${b.id}:1" aria-label="One more worker" ${st.w < slots(b.id) && idle() > 0 ? '' : 'disabled'}>+</button></span></div>
-      ${S.damaged[b.id] > now() ? `<p class="small bad">Storm damage: half speed for ${timer(S.damaged[b.id])}.</p>` : short && st.w ? '<p class="small bad">Waiting for materials.</p>' : ''}`;
+      ${S.damaged[b.id] > now() ? `<p class="small bad">Storm damage: half speed for ${timer(S.damaged[b.id])}.</p>` : ''}`;
   }
-  if (b.id === 'cottages') body += `<p class="small">${S.pop} villagers, room for ${popCap()}. ${idle()} without work.</p>`;
+  if (b.id === 'cottages') body += `<p class="small">${S.pop} villagers, room for ${popCap()}. ${idle()} without work.</p>` + (S.pop < popCap()
+    ? `<div class="bw-cycle" data-pop>${bar(S.popAcc / 180e3 * 100, 'solid bw-bar-live', 'Next villager')}<span class="bw-meta"><span data-cyct>Next villager in ${dur(180e3 - S.popAcc)}</span></span></div>` : '<p class="small dim">The cottages are full. Raise them to make room.</p>');
   if (b.beds) body += `<p class="small">${b.beds * st.lv} ${b.beds * st.lv === 1 ? 'bed' : 'beds'}.</p>`;
   if (b.id === 'tavern') body += `<p class="small">Roster room for ${rosterCap()}.</p>`;
   if (b.id === 'workshop' && st.lv) body += gearHtml();
   if (b.cure && st.lv) body += `<p class="small dim">Tap a hero on the Party screen to lift a bad quirk here for 1 relic.</p>`;
-  return `<div class="bw-panel bcard"><div class="row between"><h3 class="bw-panel-title">${esc(b.name)}</h3><span class="bw-label">${st.lv ? `Level ${st.lv}` : 'Not built'}</span></div>${body}
-    ${maxed ? '' : `<div class="row between upg">${costHtml(cost)}<button class="bw-btn${can ? ' primary' : ''}" data-build="${b.id}" ${can ? '' : 'disabled'}>${st.lv ? 'Upgrade' : 'Build'}</button></div>`}</div>`;
+  return `<div class="bw-panel bcard" data-card="${b.id}"><div class="row between"><h3 class="bw-panel-title">${esc(b.name)}</h3><span class="bw-label">${st.lv ? `Level ${st.lv}` : 'Not built'}</span></div>${body}
+    ${maxed ? '' : `<div class="upg"><div class="row between">${costHtml(cost)}<button class="bw-btn${can ? ' primary' : ''}" data-build="${b.id}" ${can ? '' : 'disabled'}>${st.lv ? 'Upgrade' : 'Build'}</button></div>${saveUp(cost)}</div>`}</div>`;
 }
 function gearHtml() {
   return Object.entries(GEAR).map(([k, g]) => {
     const t = S.gear[k], nx = g.tiers[t + 1], cap = Math.min(g.tiers.length - 1, S.b.workshop.lv + 1);
     return `<div class="gear"><div class="row between"><span class="small"><b>${g.name}:</b> ${g.tiers[t].name} (+${Math.round(t * g.per * 100)}%)</span></div>
-    ${nx ? (t + 1 <= cap ? `<div class="row between">${costHtml(nx.cost)}<button class="bw-btn" data-gear="${k}" ${canPay(nx.cost) ? '' : 'disabled'}>${nx.name}</button></div>` : `<p class="small dim">${nx.name} needs a level ${t + 1} workshop.</p>`) : '<p class="small dim">The best there is.</p>'}</div>`;
+    ${nx ? (t + 1 <= cap ? `<div class="row between">${costHtml(nx.cost)}<button class="bw-btn" data-gear="${k}" ${canPay(nx.cost) ? '' : 'disabled'}>${nx.name}</button></div>${saveUp(nx.cost)}` : `<p class="small dim">${nx.name} needs a level ${t + 1} workshop.</p>`) : '<p class="small dim">The best there is.</p>'}</div>`;
   }).join('');
+}
+function rateHtml(k) {
+  const v = RT.r[k] || 0;
+  if (Math.abs(v) < 0.005) return '<small class="bw-rate"></small>';
+  const out = v < 0 && have(k) > 0 && have(k) / -v < 60 ? ` · out in ${dur(have(k) / -v * 60e3)}` : '';
+  return `<small class="bw-rate ${v < 0 ? 'bad' : 'good'}">${perMin(v)}${out}</small>`;
 }
 function pTown() {
   const idleN = idle();
   let html = `<div class="bw-panel"><div class="row between"><span class="bw-label">Villagers</span><b class="bw-stat">${S.pop} <small>of ${popCap()}</small></b></div>
     <p class="small ${idleN ? 'warnc' : 'dim'}">${idleN ? `${idleN} ${idleN === 1 ? 'villager is' : 'villagers are'} waiting for work. Tap + on a building.` : 'Everyone has work.'}</p></div>`;
-  html += heading('Stores') + `<div class="stores">${Object.keys(RES).filter(k => have(k) > 0 || ['fish', 'wood', 'oil', 'ration'].includes(k)).map(k => `<button class="store" data-sell="${k}" aria-label="${esc(RES[k].name)}: ${fmt(have(k))}">${resIc(k)}<b>${fmt(have(k))}</b><span>${esc(RES[k].name)}</span></button>`).join('')}</div>`;
+  html += heading('Stores') + '<p class="small dim">Change a minute from town work. Tap to sell.</p>' + `<div class="stores">${Object.keys(RES).filter(k => have(k) > 0 || ['fish', 'wood', 'oil', 'ration'].includes(k)).map(k => `<button class="store" data-sell="${k}" data-res="${k}" aria-label="${esc(RES[k].name)}: ${fmt(have(k))}">${resIc(k)}<b>${fmt(have(k))}</b><span>${esc(RES[k].name)}</span>${rateHtml(k)}</button>`).join('')}</div>`;
   html += heading('Buildings') + BUILDINGS.filter(b => b.make || b.beds || b.id === 'cottages' || b.id === 'workshop').map(buildingCard).join('');
   return html;
 }
@@ -559,7 +646,7 @@ function pLamp() {
   const L = LAMP[S.lamp], nx = LAMP[S.lamp + 1], dps = towerDps();
   let html = heading('The lamp') + `<div class="bw-panel"><div class="row between"><h3 class="bw-panel-title">${esc(L.name)}</h3><span class="bw-label">Reach ${L.reach}</span></div>
     <p class="small dim">How far the beam reaches decides how deep into the fog you can chart.</p>
-    ${nx ? `<p class="small">Next: <b>${esc(nx.name)}</b>, reach ${nx.reach}.</p><div class="row between">${costHtml(nx.cost)}<button class="bw-btn${canPay(nx.cost) ? ' primary' : ''}" data-lamp ${canPay(nx.cost) ? '' : 'disabled'}>Fit it</button></div>` : '<p class="small">The finest lamp on the coast.</p>'}</div>`;
+    ${nx ? `<p class="small">Next: <b>${esc(nx.name)}</b>, reach ${nx.reach}.</p><div class="row between">${costHtml(nx.cost)}<button class="bw-btn${canPay(nx.cost) ? ' primary' : ''}" data-lamp ${canPay(nx.cost) ? '' : 'disabled'}>Fit it</button></div>${saveUp(nx.cost)}` : '<p class="small">The finest lamp on the coast.</p>'}</div>`;
   html += heading('Storm nights');
   if (!stormOn()) html += `<div class="bw-panel"><p class="small dim">The storms haven’t found Brasswick yet. They will once ${esc(TM[STORM.start].name)} is cleared.</p></div>`;
   else {
@@ -572,7 +659,7 @@ function pLamp() {
     html += heading('Defenses') + Object.entries(DEFENSES).map(([k, d]) => {
       const lv = S.def[k], c = scaleCost(d.base, d.grow, lv + 1);
       return `<div class="bw-panel"><div class="row between"><h3 class="bw-panel-title">${esc(d.name)}</h3><span class="bw-label">Level ${lv}</span></div><p class="small dim">${esc(d.blurb)}</p>
-        ${lv < d.max ? `<div class="row between">${costHtml(c)}<button class="bw-btn" data-def="${k}" ${canPay(c) ? '' : 'disabled'}>Upgrade</button></div>` : ''}</div>`;
+        ${lv < d.max ? `<div class="row between">${costHtml(c)}<button class="bw-btn" data-def="${k}" ${canPay(c) ? '' : 'disabled'}>Upgrade</button></div>${saveUp(c)}` : ''}</div>`;
     }).join('');
   } else html += `<p class="small dim">Build the Workshop to add cannons and a sea wall.</p>`;
   html += heading('Settings') + `<div class="bw-panel"><div class="row between"><span class="small">Turn back when a hero reaches</span><span class="seg"><button class="bw-btn${S.retreat === 'early' ? ' primary' : ''}" data-retreat="early">Uneasy</button><button class="bw-btn${S.retreat === 'late' ? ' primary' : ''}" data-retreat="late">Near shaken</button></span></div>
@@ -650,14 +737,17 @@ function reportSheet(res) {
   if (first && t.unlock) h += `<p class="small goodc">Opened: ${esc(t.unlock)}.</p>`;
   return h + '<button class="bw-btn primary wide" data-close>Carry on</button>';
 }
+// Welcome back: a ledger of what happened while you were away, row by row.
 function welcomeSheet(s) {
   const home = S.runs.filter(r => !r.done && now() >= r.end);
-  let h = `<h2 class="bw-title">Welcome back</h2><p class="small dim">You were away ${dur(s.ms)}${s.ms >= MAX_OFF ? ' (the most that counts is a day)' : ''}.</p>`;
-  if (home.length) h += `<p>${home.length === 1 ? 'A party is' : `${home.length} parties are`} home from the fog.</p>`;
-  if (s.storm && S.storm.last) h += `<p class="${S.storm.last.held ? 'goodc' : 'bad'}">A storm hit while you were gone. ${S.storm.last.held ? 'The walls held.' : 'It broke through the wall.'}</p>`;
-  const g = s.gains.sort((a, b) => b[1] - a[1]);
-  if (g.length) h += `<div class="cost reward">${g.slice(0, 12).map(([k, n]) => `<span class="${n < 0 ? 'short' : ''}">${resIc(k)}${n > 0 ? '+' : '−'}${fmt(Math.abs(n))}</span>`).join('')}</div>`;
-  return h + (home.length ? '<button class="bw-btn primary wide" data-collectall>Welcome them home</button>' : '<button class="bw-btn primary wide" data-close>Carry on</button>');
+  let h = `<div class="moment"><svg class="lantern bw-flicker" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l2 4H7z"/><rect x="8" y="7" width="8" height="9"/><path d="M10 16v3h4v-3"/></svg><h2 class="bw-title big">Welcome back</h2></div>
+    <p class="small dim">You were away ${dur(s.ms)}${s.ms >= MAX_OFF ? ' (the most that counts is a day)' : ''}. The town kept working.</p>`;
+  const rows = [], g = s.gains.slice().sort((a, b) => b[1] - a[1]);
+  for (const r of home) rows.push(['good', icon('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/>'), `Party home from ${TM[r.tile].name}`, '']);
+  if (s.storm && S.storm.last) rows.push([S.storm.last.held ? 'good' : 'bad', icon('<path d="M13 2L4 14h7l-2 8 9-12h-7z"/>'), s.storms > 1 ? `${s.storms} storms hit` : 'A storm hit', S.storm.last.held ? 'Walls held' : 'Wall broke']);
+  for (const [k, n] of g.slice(0, 12)) rows.push([n < 0 ? 'bad' : '', resIc(k), RES[k].name, (n > 0 ? '+' : '−') + fmt(Math.abs(n))]);
+  if (rows.length) h += `<ul class="bw-ledger">${rows.map(([c, ic, name, v], i) => `<li class="${c}" style="--i: ${i}">${ic}<span>${esc(name)}</span><b>${esc(v)}</b></li>`).join('')}</ul>`;
+  return h + (home.length ? `<button class="bw-btn primary wide" data-collectall>Welcome ${home.length === 1 ? 'them' : 'them all'} home</button>` : '<button class="bw-btn primary wide" data-close data-glint>Carry on</button>');
 }
 function stormSheet() {
   const l = S.storm.last; if (!l) return '';
@@ -702,20 +792,33 @@ function sellSheet(id) {
 // ---------- render ----------
 const main = $('#main');
 function render() {
-  dirty = false;
+  dirty = false; RT = rates();
   const p = U.page;
   main.innerHTML = p === 'map' ? pMap() : p === 'party' ? pParty() : p === 'town' ? pTown() : pLamp();
   for (const b of document.querySelectorAll('#nav button')) { if (b.dataset.nav === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   const back = S.runs.filter(r => !r.done && now() >= r.end).length, ready = goalDone();
   $('#nav [data-nav="map"]').classList.toggle('ping', back > 0 || ready);
-  $('#nav [data-nav="town"]').classList.toggle('ping', idle() > 0);
+  const town = BUILDINGS.some(b => unlocked(b) && !S.b[b.id].lv && canPay(buildCost(b.id)));
+  $('#nav [data-nav="town"]').classList.toggle('ping', idle() > 0 || town);
+  $('#nav [data-nav="party"]').classList.toggle('ping', S.recruits.length > 0 && S.heroes.length < rosterCap() && have('coins') >= recruitCost());
+  $('#nav [data-nav="lamp"]').classList.toggle('ping', !!(LAMP[S.lamp + 1] && canPay(LAMP[S.lamp + 1].cost)) || !!S.storm.sim);
+  $('#next').innerHTML = nextUp();
   $('#st-coins').textContent = fmt(have('coins'));
   $('#st-oil').textContent = fmt(have('oil'));
   updateScene();
   if (U.sheet && ['plan', 'tile', 'hero'].includes(U.sheet.k) === false) {} // sheets re-render only on input
 }
 function live() {
-  for (const el of document.querySelectorAll('[data-end]')) el.textContent = el.dataset.pre + dur(+el.dataset.end - now());
+  RT = rates();
+  for (const el of document.querySelectorAll('[data-end]')) { const left = +el.dataset.end - now(); el.textContent = el.dataset.pre + dur(left); if (left <= 0 && el.closest('#next')) dirty = true; }
+  for (const el of document.querySelectorAll('[data-res]')) {
+    const k = el.dataset.res; el.querySelector('b').textContent = fmt(have(k)); el.querySelector('.bw-rate').outerHTML = rateHtml(k);
+  }
+  for (const el of document.querySelectorAll('[data-cost]')) {
+    const c = JSON.parse(el.dataset.cost);
+    if (canPay(c)) { dirty = true; continue; }
+    const [v, t] = savingText(c, RT.r); el.querySelector('.bw-bar > i').style.setProperty('--v', v.frac * 100 + '%'); el.querySelector('.bw-meta span').textContent = t;
+  }
   drawFoes();
   const wb = $('#wallbar'); if (wb && S.storm.sim) wb.firstChild.style.setProperty('--v', clamp(S.storm.sim.wall / wallMax() * 100, 0, 100) + '%');
   $('#st-coins').textContent = fmt(have('coins'));
@@ -733,7 +836,7 @@ document.addEventListener('click', e => {
   if (!b) { if (e.target.id === 'sheet') closeSheet(); return; }
   const d = b.dataset, s = U.sheet;
   if (d.nav) { U.page = d.nav; main.scrollTop = 0; }
-  else if ('close' in d) { closeSheet(); return; }
+  else if ('close' in d) { if ('glint' in d) flashAt(); closeSheet(); return; }
   else if (d.tile) openSheet({ k:'tile', id:d.tile });
   else if (d.plan) {
     const fresh = S.heroes.filter(h => ready(h)).sort((a, b) => a.strain - b.strain || b.lv - a.lv).slice(0, 4).map(h => h.id);
@@ -745,7 +848,7 @@ document.addEventListener('click', e => {
   else if (d.sup && s && s.k === 'plan') { const [k, n] = d.sup.split(':'); s.sup[k] = clamp(s.sup[k] + +n, 0, Math.min(have(k), 30)); renderSheet(); return; }
   else if ('send' in d && s && s.k === 'plan') { sendRun(s.id, s.sel, s.sup); U.sheet = null; renderSheet(); U.page = 'map'; }
   else if (d.collect) { const r = S.runs.find(x => x.id === +d.collect); const res = r && collect(r); if (res) { openSheet({ k:'report', res }); save(); } }
-  else if ('collectall' in d) { let last = null; for (const r of S.runs.filter(x => !x.done && now() >= x.end)) last = collect(r) || last; save(); if (last) openSheet({ k:'report', res:last }); else closeSheet(); }
+  else if ('collectall' in d) { flashAt(); let last = null; for (const r of S.runs.filter(x => !x.done && now() >= x.end)) last = collect(r) || last; save(); if (last) openSheet({ k:'report', res:last }); else closeSheet(); }
   else if ('claim' in d) { if (goalDone()) { const g = goal(); for (const [k, n] of Object.entries(g.reward)) add(k, n); S.goal++; toast('Logged. ' + Object.entries(g.reward).map(([k, n]) => `+${fmt(n)} ${RES[k].name.toLowerCase()}`).join(', ')); save(); } }
   else if (d.hero) openSheet({ k:'hero', id:+d.hero });
   else if (d.hire) { const r = S.recruits[+d.hire], c = recruitCost(); if (r && have('coins') >= c && S.heroes.length < rosterCap()) { add('coins', -c); S.heroes.push(hero(S.nextId++, r.name, r.cls, r.quirks, r.lv)); S.recruits.splice(+d.hire, 1); toast(`${r.name} signed on`); save(); } }
@@ -780,6 +883,29 @@ function confirmOnce(b, msg) {
 }
 function flashAt() { const s = $('#scene'); if (s) { s.classList.remove('bw-glint'); void s.getBoundingClientRect(); s.classList.add('bw-glint'); } }
 
+// Town bars move every frame; finished batches float up from their building.
+let lastPop = 0;
+function cycles(t) {
+  for (const el of document.querySelectorAll('[data-cyc]')) {
+    const b = BM[el.dataset.cyc], c = cycleState(b, RT.run), bar = el.querySelector('.bw-bar');
+    if (!b || !S.b[b.id].w || bar.dataset.mode !== c.mode) { dirty = true; continue; }
+    if (c.mode === 'flow') continue;
+    bar.firstChild.style.setProperty('--v', c.v + '%');
+    if (c.mode === 'cycle') el.querySelector('[data-cyct]').textContent = `Next in ${dur(c.left)}`;
+  }
+  const pe = $('[data-pop]');
+  if (pe) { pe.querySelector('.bw-bar > i').style.setProperty('--v', S.popAcc / 180e3 * 100 + '%'); pe.querySelector('[data-cyct]').textContent = `Next villager in ${dur(180e3 - S.popAcc)}`; }
+  if (t - lastPop < 700) return;
+  lastPop = t;
+  for (const id in POPS) {
+    const card = $(`[data-card="${id}"]`), n = POPS[id]; delete POPS[id];
+    if (!card || n < 1) continue;
+    const k = Object.keys(BM[id].make.out)[0], f = document.createElement('span');
+    f.className = 'bw-float'; f.innerHTML = `+${fmt(n)} ${resIc(k)}`; card.append(f);
+    setTimeout(() => f.remove(), 1200);
+  }
+}
+
 // ---------- loop ----------
 let lastUi = 0, lastSave = now();
 function frame(t) {
@@ -788,6 +914,7 @@ function frame(t) {
     lastUi = t;
     if (dirty || (U.page === 'map' && (activeRuns().length || S.storm.sim))) render(); else live();
   } else if (S.storm.sim) drawFoes();
+  if (U.page === 'town') cycles(t); else for (const id in POPS) delete POPS[id];
   if (now() - lastSave > 10000) { lastSave = now(); save(); }
   requestAnimationFrame(frame);
 }

@@ -4,6 +4,12 @@ What changed in each release, newest first. Add a line under **Unreleased** in t
 
 ## Unreleased
 
+- **Every clock shows.** Working buildings have a live cycle bar ("Next in 7s", rate a minute), or a flowing bar when working flat out, or a red bar naming what they're waiting for. Finished batches float up off the building. The cottages show the next villager.
+- **Rates in Stores.** Each store shows its change a minute from town work, red when falling, with "out in" when it will run dry within the hour.
+- **Next up strip** under the scene: the next three things to happen with countdowns (party back, storm, villager, recruits). Tap one to jump to its screen.
+- **Saving up.** Costs you can't pay yet show how far along you are and "Ready in about 4m", or what to do when town work won't cover it.
+- **Tab dots** for Party (a recruit you can hire), Town (idle villagers or a new building you can afford) and Lamp (a lamp you can fit, or a storm under way).
+- **Welcome back ledger** with rows that appear one by one and a brass flash on collect.
 - **Deploys.** The operations guide explains what to check when a merge to `main` doesn't reach Cloudflare at all.
 - **Fog Charts.** The game is rebuilt as a gothic idle expedition game: a 39-tile fogged coast chart, parties of up to 4 keepers with supplies and a live room log, strain and quirks, 6 hero classes, 13 town buildings worked by villagers, 3 beacons, storm nights at the sea wall, and a 16-goal keeper's log. New save key `brasswick-save-v2` (a fresh start; the old save is left untouched). Offline progress up to 24 hours.
 - The Brass and soot look across the game: new top bar, animated SVG scene, chart, sheets and screens. Fonts Cinzel and Alegreya Sans replace Pixelify Sans. `css/style.css` is retired for `css/game.css`.
