@@ -4,6 +4,7 @@ What changed in each release, newest first. Add a line under **Unreleased** in t
 
 ## Unreleased
 
+- **Quicker Town.** A sticky jump bar (Stores, Projects, Buildings) sits at the top of Town, and each section folds down to a one-line summary when you tap its heading, such as "7 built · 2 ready to raise". Folds are remembered.
 - **The Keeper's chart.** A lasting tree on the Map with four branches (Expeditions, Town, Storms, Fortune) of six marks each. It's paid for in marks earned only from progress: tiles charted, beacons, log entries and storms held. Old saves count theirs at once. It includes a second and third boat for more parties at once, faster town work, stronger walls, more loot and more.
 - **What is strain?** Tap it on the hero sheet or in the planner for a plain explanation of what raises strain, what it does and what lowers it.
 - **Hero stats.** Every hero has Brawn, Wits and Nerve, rolled when hired and leaning toward their class. Brawn means attack and health, Wits means loot, oil and spotting traps, and Nerve means strain taken. The main stat grows every 5 levels. Stats show on the roster, recruit cards and the hero sheet. Your current heroes got theirs on load.

@@ -46,6 +46,7 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 | `storm` | `next` time, `count`, `held`, the live `sim`, the `last` report |
 | `damaged` | Building id to the time storm damage ends |
 | `goal`, `st` | Keeper's log position, records. (`retreat`, the old turn-back setting, is no longer read.) |
+| `fold` | Section id to true when folded (Town: stores, projects, buildings) |
 | `chart` | Keeper's chart node id to true once marked. Marks are not stored: `marksEarned()` counts them from the save and `marks()` takes off what was spent |
 | `order` | The last run order used (`ORDERS` key); the planner starts on it |
 
