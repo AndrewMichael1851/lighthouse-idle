@@ -100,6 +100,12 @@
 .bw-next-item.bad { border-color: var(--c-danger); color: var(--c-danger); }
 /* A lasting bonus (finished project stage), after the clocks in the strip. */
 .bw-next-item.buff { border-style: dashed; border-color: var(--c-brass); color: var(--c-brass); font-style: italic; }
+/* Jump bar: a sticky row of chips at the top of a long screen; each scrolls to a .bw-fold section. */
+.bw-jump { flex: none; position: sticky; top: calc(-1 * var(--s-3)); z-index: 2; display: flex; gap: var(--s-1); margin: calc(-1 * var(--s-3)) calc(-1 * var(--s-4)) 0; padding: var(--s-2) var(--s-4); background: var(--c-bg); border-bottom: var(--border) solid var(--c-panel-edge); overflow-x: auto; scrollbar-width: none; }
+/* Fold: a section whose heading button folds it down to one summary line. */
+.bw-fold { display: flex; flex-direction: column; gap: var(--s-2); scroll-margin-top: var(--s-6); }
+.bw-fold-head { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: var(--s-3); padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+.bw-fold-mark { order: 2; margin-left: var(--s-2); font-family: var(--f-body); color: var(--c-text-dim); }
 /* Ledger: rows of what came in, revealed one after another (set --i on each row). */
 .bw-ledger { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: var(--border) solid var(--c-panel-edge); }
 .bw-ledger li { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) 0; border-bottom: var(--border) solid var(--c-panel-edge); font-size: var(--t-sm); animation: bw-rise var(--dur-reward) var(--ease-ui) both; animation-delay: calc(var(--i, 0) * 80ms); }

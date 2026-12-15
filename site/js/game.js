@@ -51,7 +51,7 @@ function fresh() {
     gear:{ weapon:0, armour:0 }, lamp:0, cleared:{}, beacons:{}, runs:[], runId:1,
     recruits:[], recruitAt:0, def:{ cannons:0, walls:0 },
     storm:{ next:0, count:0, held:0, sim:null, last:null }, damaged:{},
-    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady', chart:{} };
+    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady', chart:{}, fold:{} };
 }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -774,7 +774,7 @@ function rateHtml(k) {
 }
 function projectsHtml() {
   const open = PROJECTS.filter(p => !p.unlock || cleared(p.unlock));
-  let h = heading('Projects') + '<p class="small dim">Big, slow works for the whole town. Pay for a stage and the works crew builds it, one stage at a time. Each finished stage is a lasting bonus.</p>';
+  let h = '<p class="small dim">Big, slow works for the whole town. Pay for a stage and the works crew builds it, one stage at a time. Each finished stage is a lasting bonus.</p>';
   h += PROJECTS.map(p => {
     const st = S.proj[p.id] || 0;
     if (p.unlock && !cleared(p.unlock)) return `<div class="bw-panel bcard shut"><div class="row between"><h3 class="bw-panel-title">${esc(p.name)}</h3><span class="bw-label">Locked</span></div><p class="small dim">Clear ${esc(TM[p.unlock].name)} to start it.</p></div>`;
@@ -796,13 +796,24 @@ function projText(p, n) {
   if (f.quay) out.push(`the quay pays ${pc(f.quay)} more`); if (f.loot) out.push(`${pc(f.loot)} more loot`); if (f.power) out.push(`every hero ${pc(f.power)} stronger`);
   const t = out.join(', '); return t.charAt(0).toUpperCase() + t.slice(1);
 }
+// Long screens: a sticky row of jump chips, and sections that fold to one summary line. Folds are kept in S.fold.
+const jumpBar = items => `<nav class="bw-jump" aria-label="Jump to">${items.map(([id, t]) => `<button type="button" class="bw-next-item" data-jump="${id}">${esc(t)}</button>`).join('')}</nav>`;
+function foldSection(id, title, summary, body) {
+  const shut = !!S.fold[id];
+  return `<section class="bw-fold" id="sec-${id}"><button type="button" class="bw-fold-head" data-fold="${id}" aria-expanded="${!shut}"><h2 class="bw-heading"><i class="bw-diamond"></i>${title}<span class="bw-fold-mark" aria-hidden="true">${shut ? '+' : '−'}</span></h2><span class="small dim">${summary}</span></button>${shut ? '' : body}</section>`;
+}
 function pTown() {
   const idleN = idle();
   let html = `<div class="bw-panel"><div class="row between"><span class="bw-label">Villagers</span><b class="bw-stat">${S.pop} <small>of ${popCap()}</small></b></div>
     <p class="small ${idleN ? 'warnc' : 'dim'}">${idleN ? `${idleN} ${idleN === 1 ? 'villager is' : 'villagers are'} waiting for work. Tap + on a building.` : 'Everyone has work.'}</p></div>`;
-  html += heading('Stores') + `<p class="small dim">Tap a store to trade it. When a store is full, the quay trader buys the extra at ${Math.round(quayRate() * 100)}% of its price, so nothing goes to waste. The warehouse makes every store bigger.</p>` + `<div class="stores">${Object.keys(RES).filter(k => have(k) > 0 || ['fish', 'wood', 'oil', 'ration'].includes(k)).map(k => `<button class="store" data-sell="${k}" data-res="${k}" aria-label="${esc(RES[k].name)}: ${fmt(have(k))}">${resIc(k)}<b>${fmt(have(k))}</b><span>${esc(RES[k].name)}</span>${STORE.cap[k] ? bar(have(k) / cap(k) * 100, have(k) >= keepAt(k) - 1 ? 'warn' : 'solid', `${RES[k].name} store`) : ''}${rateHtml(k)}</button>`).join('')}</div>`;
-  html += projectsHtml();
-  html += heading('Buildings') + BUILDINGS.filter(b => b.make || b.beds || ['cottages', 'workshop', 'warehouse'].includes(b.id)).map(buildingCard).join('');
+  const storeKeys = Object.keys(RES).filter(k => have(k) > 0 || ['fish', 'wood', 'oil', 'ration'].includes(k)), full = storeKeys.filter(k => STORE.cap[k] && have(k) >= keepAt(k) - 1).length;
+  const shown = BUILDINGS.filter(b => b.make || b.beds || ['cottages', 'workshop', 'warehouse'].includes(b.id)), built = shown.filter(b => S.b[b.id].lv).length;
+  const raise = shown.filter(b => unlocked(b) && S.b[b.id].lv < (b.max || 99) && canPay(buildCost(b.id))).length, pStages = Object.values(S.proj).reduce((a, b) => a + b, 0);
+  const wp = S.works && PROJECTS.find(x => x.id === S.works.id);
+  html = jumpBar([['stores', 'Stores'], ['projects', 'Projects'], ['buildings', 'Buildings']]) + html;
+  html += foldSection('stores', 'Stores', `${storeKeys.length} stores${full ? ` · ${full} full` : ''}`, `<p class="small dim">Tap a store to trade it. When a store is full, the quay trader buys the extra at ${Math.round(quayRate() * 100)}% of its price, so nothing goes to waste. The warehouse makes every store bigger.</p>` + `<div class="stores">${Object.keys(RES).filter(k => have(k) > 0 || ['fish', 'wood', 'oil', 'ration'].includes(k)).map(k => `<button class="store" data-sell="${k}" data-res="${k}" aria-label="${esc(RES[k].name)}: ${fmt(have(k))}">${resIc(k)}<b>${fmt(have(k))}</b><span>${esc(RES[k].name)}</span>${STORE.cap[k] ? bar(have(k) / cap(k) * 100, have(k) >= keepAt(k) - 1 ? 'warn' : 'solid', `${RES[k].name} store`) : ''}${rateHtml(k)}</button>`).join('')}</div>`);
+  html += foldSection('projects', 'Projects', wp ? `Building ${esc(wp.name)} ${stageName((S.proj[wp.id] || 0) + 1)}` : `${pStages} ${pStages === 1 ? 'stage' : 'stages'} built · crew free`, projectsHtml());
+  html += foldSection('buildings', 'Buildings', `${built} built${raise ? ` · ${raise} ready to raise` : ''}`, shown.map(buildingCard).join(''));
   return html;
 }
 function pLamp() {
@@ -1121,6 +1132,8 @@ document.addEventListener('click', e => {
   else if (d.proj) { const p = PROJECTS.find(x => x.id === d.proj), c = p && projCost(p); if (p && !S.works && (S.proj[p.id] || 0) < p.stages && canPay(c)) { pay(c); S.works = { id:p.id, start:now(), end:now() + projTime(p) }; toast(`The crew starts on ${p.name} ${stageName((S.proj[p.id] || 0) + 1)}`); save(); } }
   else if ('buffs' in d) { openSheet({ k:'buffs' }); return; }
   else if ('chart' in d) { openSheet({ k:'chart' }); return; }
+  else if (d.fold) { S.fold[d.fold] = !S.fold[d.fold]; save(); }
+  else if (d.jump) { S.fold[d.jump] = false; render(); const el = document.getElementById('sec-' + d.jump), bar = main.querySelector('.bw-jump'); if (el) main.scrollTo({ top:el.offsetTop - main.offsetTop - (bar ? bar.offsetHeight : 0) - 8, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
   else if (d.help) { openSheet({ k:'help', id:d.help, back:U.sheet }); return; }
   else if (d.node) { const n = CHART_NODES.find(x => x.id === d.node); if (n && chartOpen(n) && n.cost <= marks()) { S.chart[n.id] = true; toast(`Marked on the chart: ${n.name}`); flashAt(); save(); renderSheet(); } }
   else if (d.skill) { const [id, k] = d.skill.split(':'), h = heroById(+id); if (h && skillDue(h) && !h.out && SKILLS[k] && SKILLS[k].cls === h.cls && !h.skills.includes(k)) { h.skills.push(k); toast(`${h.name} learned ${SKILLS[k].name}`); save(); renderSheet(); } }

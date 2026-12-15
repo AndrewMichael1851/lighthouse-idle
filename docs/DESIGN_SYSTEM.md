@@ -121,6 +121,8 @@ All live in `components.css`, are shown in the style guide, and start with `bw-`
 | Cycle, saving up | `.bw-cycle`, `.bw-save` | A bar plus a meta line: a building's next batch ("Next in 7s", rate on the right), or how far along a cost is ("Ready in about 4m" or what to do) |
 | Rate | `.bw-rate` + `.good` / `.bad` | The change a minute under a stored amount |
 | Float | `.bw-float` | "+2 fish" rising off the card that made it; the card needs `position: relative` |
+| Jump bar | `.bw-jump` with `.bw-next-item` chips (`data-jump`) | Sticky row at the top of a long screen (Town); each chip opens and scrolls to its section |
+| Fold | `.bw-fold` > `.bw-fold-head` (`data-fold`) with `.bw-heading`, `.bw-fold-mark` and a summary line | A section that folds to one line; the fold is remembered in the save (`S.fold`) |
 | Next up | `.bw-next`, `.bw-next-item` + `.good` / `.bad` / `.buff` | The strip under the scene: the next three things to happen, each a button to its screen, then one dashed `.buff` chip per lasting bonus (finished project stages) |
 | Ledger | `.bw-ledger` | Icon, name, amount rows; the welcome back report |
 | Label, tag, chip | `.bw-label`, `.bw-tag`, `.bw-chip` + `.good` / `.bad` | Labels, short states (SHAKEN), quirks |
