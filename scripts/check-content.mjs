@@ -118,7 +118,7 @@ if (!ORDERS.steady) bad('ORDERS: needs a steady order (the default)')
 for (const [k, o] of Object.entries(ORDERS)) {
   if (!o.name || !o.text) bad(`ORDERS.${k}: needs name and text`)
   if (!['one', 'half', 'last'].includes(o.downs)) bad(`ORDERS.${k}: downs must be one, half or last`)
-  for (const f of ['retreat', 'strain', 'loot', 'xp', 'drop']) if (typeof o[f] !== 'number' || o[f] < 0) bad(`ORDERS.${k}: ${f} must be a number of 0 or more`)
+  for (const f of ['dmg', 'retreat', 'strain', 'loot', 'xp', 'drop']) if (typeof o[f] !== 'number' || o[f] < 0) bad(`ORDERS.${k}: ${f} must be a number of 0 or more`)
 }
 for (const f of ['sigma', 'strain', 'walk', 'rounds', 'bossHp', 'bossRounds', 'foeHp', 'hpGrow', 'foeDmg', 'dmgGrow']) if (!(RUN_RISK[f] >= 0)) bad(`RUN_RISK.${f} must be a number`)
 // Stats and skills: every class leans on real stats and has at least two skills to choose between.

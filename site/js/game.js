@@ -307,7 +307,7 @@ function simRun(tile, ids, sup, order, seed) {
         if (pins > 0) { pins--; continue; }
         const front = fighters.filter(x => CLASSES[x.h.cls].line === 'front');
         const tgt = front.length && r() < 0.7 ? pick(r, front) : pick(r, fighters);
-        tgt.hp -= edmg * (0.8 + r() * 0.4) * warden * Math.max(0.5, 1 + qMod(tgt.h, 'guard', tile.type)) * (CLASSES[tgt.h.cls].line === 'back' ? 1 - Math.min(0.5, SK.shield || 0) : 1);
+        tgt.hp -= edmg * O.dmg * (0.8 + r() * 0.4) * warden * Math.max(0.5, 1 + qMod(tgt.h, 'guard', tile.type)) * (CLASSES[tgt.h.cls].line === 'back' ? 1 - Math.min(0.5, SK.shield || 0) : 1);
         if (tgt.hp <= 0 && knock(tgt, lines)) { addStrain(tgt, 15); lines.push(['bad', `${fn(tgt)} was knocked down.`]); }
       }
       const name = k === 'boss' ? tile.boss : pick(r, ['something with too many teeth', 'drowned things', 'a shape in the fog', 'eyes in the dark', 'grasping weed', 'pale crabs the size of dogs']);
@@ -327,7 +327,7 @@ function simRun(tile, ids, sup, order, seed) {
     } else if (k === 'trap') {
       const x = pick(r, live);
       if (r() < Math.min(0.9, 0.3 + (SK.trap || 0) + wits * STAT_RULES.trap)) lines.push(['', `${x.h.name.split(' ')[0]} spotted a rotten floor in time.`]);
-      else { x.hp -= foeDmg(d) * tide * 1.4; if (x.hp <= 0) knock(x, lines); addStrain(x, 8 * dm(x)); lines.push(['bad', `${x.h.name.split(' ')[0]} ${pick(r, ['fell through rotten boards', 'was caught by a snapping line', 'breathed something foul'])}.`]); }
+      else { x.hp -= foeDmg(d) * tide * 1.4 * O.dmg; if (x.hp <= 0) knock(x, lines); addStrain(x, 8 * dm(x)); lines.push(['bad', `${x.h.name.split(' ')[0]} ${pick(r, ['fell through rotten boards', 'was caught by a snapping line', 'breathed something foul'])}.`]); }
     } else if (k === 'find') {
       for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 1.5 * findMult * (1 + (SK.find || 0)));
       if (SK.pearl) roll('coins', 8 * SK.pearl * (1 + d * 0.3));
@@ -355,7 +355,7 @@ function simRun(tile, ids, sup, order, seed) {
   if (SK.home) for (const x of hs) x.strain = Math.max(0, x.strain - SK.home);
   if (events[0] && tide >= 1.25) events[0].lines.unshift(['bad', 'The fog was thick, and what lived in it was hungry.']);
   else if (events[0] && tide <= 0.8) events[0].lines.unshift(['good', 'A quiet tide. The fog lay thin.']);
-  if (!done && O.drop && events.length) { for (const k in loot) loot[k] = Math.floor(loot[k] * (1 - O.drop)); events[events.length - 1].lines.push(['bad', 'They pressed on too far and left half their haul in the fog.']); }
+  if (!done && O.drop && events.length) { for (const k in loot) loot[k] = Math.floor(loot[k] * (1 - O.drop)); events[events.length - 1].lines.push(['bad', 'They pushed too hard and left half their haul in the fog.']); }
   const back = done ? events.length * rt : events.length * rt + Math.round(rt * 0.5);
   // quirks
   const quirks = {};
@@ -757,7 +757,7 @@ function strainHelp() {
   const b = beds(), o = ORDERS;
   return `<h2 class="bw-title">Strain</h2><p class="small">How worn down a hero is, from 0 to 100.</p>
     ${heading('What raises it')}<ul class="qlist small"><li>Every room walked, and more in the dark when the oil runs out.</li><li>Fights, more for long ones and guardians. Traps, and being knocked down.</li><li>Low Nerve and some quirks raise it faster. A chaplain in the party, high Nerve and some skills slow it.</li></ul>
-    ${heading('What it does')}<ul class="qlist small"><li>On a run, the party turns back when anyone reaches its orders’ line: ${o.cautious.retreat} on Cautious, ${o.steady.retreat} on Steady. Bold never turns back for strain.</li><li>At 100 a hero stops fighting.</li><li>Ending a run at 80 or more may bring home a bad quirk.</li><li>At home: 50 and up is Uneasy, 75 and up is Shaken. Shaken heroes can’t go out or stand the walls on storm nights.</li><li>Heroes who set out strained turn back sooner, so the odds drop.</li></ul>
+    ${heading('What it does')}<ul class="qlist small"><li>On a run, the party turns back when anyone reaches ${o.steady.retreat}. Cautious orders take ${Math.round((1 - o.cautious.strain) * 100)}% less strain; Bold takes ${Math.round((o.bold.strain - 1) * 100)}% more.</li><li>At 100 a hero stops fighting.</li><li>Ending a run at 80 or more may bring home a bad quirk.</li><li>At home: 50 and up is Uneasy, 75 and up is Shaken. Shaken heroes can’t go out or stand the walls on storm nights.</li><li>Heroes who set out strained turn back sooner, so the odds drop.</li></ul>
     ${heading('What lowers it')}<ul class="qlist small"><li>Rest at home: 10 an hour. Beds are faster: tavern and infirmary 3 times, chapel 5 times. You have ${b.length} ${b.length === 1 ? 'bed' : 'beds'}; the most strained heroes get them.</li><li>On a run: camps with rations −15, finds −3, calming tonics −30 at 70 or more.</li><li>The bathhouse project and the Keeper’s chart make it lighter.</li></ul>
     <button class="bw-btn wide" data-close>Got it</button>`;
 }
@@ -1014,7 +1014,7 @@ function planSheet(s) {
     const ord = ORDERS[s.order] ? s.order : 'steady', all = Object.fromEntries(Object.keys(ORDERS).map(k => [k, odds(t, s.sel, s.sup, k)])), o = all[ord];
     h += heading('Orders') + `<div class="orders">${Object.entries(ORDERS).map(([k, x]) => `<button class="bw-btn${k === ord ? ' primary' : ''}" data-order="${k}" aria-pressed="${k === ord}">${esc(x.name)} <small>${pct(all[k].win)}</small></button>`).join('')}</div><p class="small dim">${esc(ORDERS[ord].text)}</p>`;
     const word = o.win >= 0.85 ? ['goodc', 'Very likely to clear it'] : o.win >= 0.6 ? ['', 'Likely to clear it'] : o.win >= 0.3 ? ['warnc', 'Risky'] : ['bad', 'Very risky'];
-    h += `<div class="bw-panel odds"><div class="row between"><b class="${word[0]}">${word[1]}</b><span class="bw-stat">${pct(o.win)}</span></div><p class="small dim">Expected strain when they get back: about ${Math.round(o.strain)}. The tide changes from run to run, so even a sure thing can go wrong. ${ORDERS[ord].drop ? 'If the party breaks it leaves half its haul behind.' : 'If it goes badly they turn back with what they found.'}</p></div>`;
+    h += `<div class="bw-panel odds"><div class="row between"><b class="${word[0]}">${word[1]}</b><span class="bw-stat">${pct(o.win)}</span></div><p class="small dim">Expected strain when they get back: about ${Math.round(o.strain)}. The tide changes from run to run, so even a sure thing can go wrong. ${ORDERS[ord].drop ? 'If it fails they leave half their haul behind.' : 'If it goes badly they turn back with what they found.'}</p></div>`;
   }
   h += `<button class="bw-btn primary wide" data-send ${sel.length && s.sel.length <= 4 ? '' : 'disabled'}>Send the party</button>`;
   return h;
