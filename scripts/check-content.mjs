@@ -12,8 +12,8 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK };', ctx, { filename: 'site/js/data.js' })
-const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND };', ctx, { filename: 'site/js/data.js' })
+const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND } = ctx.__t
 
 const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
 const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
@@ -125,4 +125,11 @@ for (const [k, o] of Object.entries(ORDERS)) {
   for (const f of ['retreat', 'strain', 'loot', 'xp', 'drop']) if (typeof o[f] !== 'number' || o[f] < 0) bad(`ORDERS.${k}: ${f} must be a number of 0 or more`)
 }
 for (const f of ['sigma', 'strain', 'walk', 'rounds', 'bossHp', 'bossRounds', 'foeHp', 'hpGrow', 'foeDmg', 'dmgGrow']) if (!(RUN_RISK[f] >= 0)) bad(`RUN_RISK.${f} must be a number`)
+// Stats and skills: every class leans on real stats and has at least two skills to choose between.
+for (const k of ['brawn', 'wits', 'nerve']) if (!STATS[k] || !STATS[k].name || !STATS[k].short || !STATS[k].text) bad(`STATS.${k}: needs name, short and text`)
+for (const [c, lean] of Object.entries(STAT_LEAN)) { if (!CLASSES[c]) bad(`STAT_LEAN: unknown class "${c}"`); for (const k of Object.keys(lean)) if (!STATS[k]) bad(`STAT_LEAN.${c}: unknown stat "${k}"`) }
+for (const c of Object.keys(CLASSES)) { if (!STAT_LEAN[c]) bad(`STAT_LEAN: class "${c}" has no lean`); if (Object.values(SKILLS).filter(x => x.cls === c).length < 2) bad(`SKILLS: class "${c}" needs at least two skills`) }
+const skillKeys = ['cls', 'name', 'text', 'party', 'atk', 'guard', 'oil', 'pin', 'opener', 'volley', 'powder', 'scatter', 'flare', 'rally', 'trap', 'vigil', 'campheal', 'mend', 'calm', 'bless', 'find', 'pearl', 'tinker', 'dredge', 'breath', 'undertow', 'hold', 'shield', 'home']
+for (const [k, x] of Object.entries(SKILLS)) { if (!CLASSES[x.cls]) bad(`SKILLS.${k}: unknown class "${x.cls}"`); if (!x.name || !x.text) bad(`SKILLS.${k}: needs name and text`); for (const f of Object.keys(x)) if (!skillKeys.includes(f)) bad(`SKILLS.${k}: unknown key "${f}" (the run engine would ignore it)`) }
+if (!(SKILL_SECOND > 1) || !(STAT_RULES.max >= 10)) bad('SKILL_SECOND and STAT_RULES.max look wrong')
 console.log(`Content check passed: ${Object.keys(RES).length} resources, ${BUILDINGS.length} buildings, ${Object.keys(CLASSES).length} classes, ${Object.keys(QUIRKS).length} quirks, ${Object.keys(TRINKETS).length} trinkets, ${PROJECTS.length} projects, ${TILES.length} tiles, ${GOALS.length} goals.`)

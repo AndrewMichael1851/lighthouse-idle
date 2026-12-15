@@ -34,7 +34,7 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
       for (const bt of $$('[data-gear]')) if (!bt.disabled) click(bt);
       for (const bt of $$('[data-proj]')) if (!bt.disabled) click(bt);
       // heroes: take the first perk on offer and wear any trinket in the chest
-      { const S3 = B.S(), PL = eval('PERK_LEVELS'); for (const h of S3.heroes) { if (h.out) continue; PL.forEach((lv, i) => { if (h.lv >= lv && h.perks[i] == null) h.perks[i] = 0; }); for (let i = 0; i < 2; i++) if (!h.trinkets[i]) { const t = Object.keys(S3.chest)[0]; if (t) { h.trinkets[i] = t; S3.chest[t]--; if (!S3.chest[t]) delete S3.chest[t]; } } } }
+      { const S3 = B.S(), PL = eval('PERK_LEVELS'); for (const h of S3.heroes) { if (h.out) continue; PL.forEach((lv, i) => { if (h.lv >= lv && h.perks[i] == null) h.perks[i] = 0; }); if (h.lv >= eval('SKILL_SECOND') && h.skills && h.skills.length < 2) { const k = Object.keys(eval('SKILLS')).find(k => eval('SKILLS')[k].cls === h.cls && !h.skills.includes(k)); if (k) h.skills.push(k); } for (let i = 0; i < 2; i++) if (!h.trinkets[i]) { const t = Object.keys(S3.chest)[0]; if (t) { h.trinkets[i] = t; S3.chest[t]--; if (!S3.chest[t]) delete S3.chest[t]; } } } }
       nav('lamp');
       const lb = document.querySelector('[data-lamp]'); if (lb && !lb.disabled) click(lb);
       for (const bt of $$('[data-def]')) if (!bt.disabled) click(bt);

@@ -35,15 +35,19 @@ const foeDmg = d => RUN_RISK.foeDmg * RUN_RISK.dmgGrow ** (d - 1);
 
 // ---------- state ----------
 const KEY = 'brasswick-save-v2';
-function hero(id, name, cls, quirks, lv = 1) { return { id, name, cls, lv, xp:0, hp:1, strain:0, quirks:quirks || [], trinkets:[null, null], perks:[], out:false }; }
+function hero(id, name, cls, quirks, lv = 1, stats, skills) { const r = rng(id * 7919 + 17); return { id, name, cls, lv, xp:0, hp:1, strain:0, quirks:quirks || [], trinkets:[null, null], perks:[], stats:stats || rollStats(cls, r), skills:skills || [rollSkill(cls, r)], out:false }; }
+// A hero's stats: rolled once, leaning toward the class.
+function rollStats(cls, r) { const [a, b] = STAT_RULES.roll, lean = STAT_LEAN[cls] || {}; return Object.fromEntries(Object.keys(STATS).map(k => [k, Math.min(STAT_RULES.max, a + Math.floor(r() * (b - a + 1)) + (lean[k] || 0))])); }
+const classSkills = cls => Object.keys(SKILLS).filter(k => SKILLS[k].cls === cls);
+const rollSkill = (cls, r) => pick(r, classSkills(cls));
 function fresh() {
   const b = {};
   for (const x of BUILDINGS) b[x.id] = { lv:x.unlock ? 0 : 1, w:0, acc:0 };
   return { v:2, t0:now(), last:now(), seen:false,
     res:{ coins:60, fish:30, wood:30, oil:12, ration:8, bandage:2 },
     b, pop:3, popAcc:0,
-    heroes:[hero(1, 'Mara Venn', 'harpooner', ['steady_hands']), hero(2, 'Odo Pike', 'lamplighter', ['shanties']),
-      hero(3, 'Ada Hale', 'chaplain', []), hero(4, 'Tam Rook', 'gunner', ['fears_water'])], nextId:5,
+    heroes:[hero(1, 'Mara Venn', 'harpooner', ['steady_hands'], 1, START_STATS[1]), hero(2, 'Odo Pike', 'lamplighter', ['shanties'], 1, START_STATS[2]),
+      hero(3, 'Ada Hale', 'chaplain', [], 1, START_STATS[3]), hero(4, 'Tam Rook', 'gunner', ['fears_water'], 1, START_STATS[4])], nextId:5,
     gear:{ weapon:0, armour:0 }, lamp:0, cleared:{}, beacons:{}, runs:[], runId:1,
     recruits:[], recruitAt:0, def:{ cannons:0, walls:0 },
     storm:{ next:0, count:0, held:0, sim:null, last:null }, damaged:{},
@@ -52,7 +56,7 @@ function fresh() {
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || S.v !== 2) S = fresh();
-else { const f = fresh(); for (const k in f) if (S[k] === undefined) S[k] = f[k]; for (const x of BUILDINGS) if (!S.b[x.id]) S.b[x.id] = f.b[x.id]; for (const h of S.heroes) { if (!h.trinkets) h.trinkets = [null, null]; if (!h.perks) h.perks = []; } }
+else { const f = fresh(); for (const k in f) if (S[k] === undefined) S[k] = f[k]; for (const x of BUILDINGS) if (!S.b[x.id]) S.b[x.id] = f.b[x.id]; for (const h of S.heroes) { if (!h.trinkets) h.trinkets = [null, null]; if (!h.perks) h.perks = []; const r = rng(h.id * 7919 + 17); if (!h.stats) h.stats = (h.id <= 4 && START_STATS[h.id]) ? { ...START_STATS[h.id] } : rollStats(h.cls, r); if (!h.skills) h.skills = [rollSkill(h.cls, r)]; } }
 function save() { S.last = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 const have = id => S.res[id] || 0;
@@ -175,7 +179,12 @@ function recover(ms) {
 // ---------- heroes ----------
 // Quirks and trinkets share effect keys, so every modifier reads both.
 const perkOf = (h, i) => h.perks && h.perks[i] != null && PERKS[h.cls] && PERKS[h.cls][i] ? PERKS[h.cls][i][h.perks[i]] : null;
-const qOf = h => [...h.quirks.map(q => QUIRKS[q]), ...(h.trinkets || []).map(t => t && TRINKETS[t]), ...PERK_LEVELS.map((_, i) => perkOf(h, i))].filter(Boolean);
+const qOf = h => [...h.quirks.map(q => QUIRKS[q]), ...(h.trinkets || []).map(t => t && TRINKETS[t]), ...PERK_LEVELS.map((_, i) => perkOf(h, i)), ...(h.skills || []).map(k => SKILLS[k]), statFx(h)].filter(Boolean);
+// Stats with level growth: the main lean stat rises every STAT_RULES.every levels.
+const mainStat = cls => Object.keys(STAT_LEAN[cls] || { brawn:1 })[0];
+const statOf = (h, k) => Math.min(STAT_RULES.max, ((h.stats || {})[k] || 5) + (k === mainStat(h.cls) ? Math.floor(h.lv / STAT_RULES.every) : 0));
+const statFx = h => { const b = statOf(h, 'brawn') - 5, w = statOf(h, 'wits') - 5, n = statOf(h, 'nerve') - 5; return { atk:b * STAT_RULES.brawn, hp:b * STAT_RULES.brawn, loot:w * STAT_RULES.loot, strain:-n * STAT_RULES.nerve }; };
+const skillDue = h => h.lv >= SKILL_SECOND && (h.skills || []).length < 2 && classSkills(h.cls).length > 1;
 // Perk tiers this hero has reached but not chosen yet.
 const perkDue = h => PERK_LEVELS.filter((lv, i) => h.lv >= lv && (h.perks || [])[i] == null && PERKS[h.cls]).length;
 function qMod(h, key, type) { let m = 0; for (const q of qOf(h)) if (q[key] && (!q.where || q.where.includes(type))) m += q[key]; return m; }
@@ -200,7 +209,8 @@ function newRecruit(r) {
   const avg = S.heroes.reduce((s, h) => s + h.lv, 0) / Math.max(1, S.heroes.length);
   const q = r() < 0.6 ? [pick(r, Object.keys(QUIRKS).filter(k => QUIRKS[k].good))] : [];
   if (r() < 0.35) q.push(pick(r, Object.keys(QUIRKS).filter(k => !QUIRKS[k].good)));
-  return { name, cls:pick(r, pool), lv:Math.max(1, Math.round(avg) - 2), quirks:q };
+  const cls = pick(r, pool);
+  return { name, cls, lv:Math.max(1, Math.round(avg) - 2), quirks:q, stats:rollStats(cls, r), skills:[rollSkill(cls, r)] };
 }
 const rosterCap = () => 4 + 2 * S.b.tavern.lv;
 const recruitCost = () => Math.round(80 * 1.45 ** Math.max(0, S.heroes.length - 4));
@@ -234,14 +244,21 @@ function simRun(tile, ids, sup, order, seed) {
   const hs = ids.map(id => { const h = heroById(id); return { id, h, hp:maxHp(h) * h.hp, max:maxHp(h), strain:h.strain, down:false, xp:0 }; });
   const roles = hs.map(x => x.h.cls);
   const strainMult = 1 - (roles.includes('chaplain') ? 0.2 : 0) + partyMod(hs.map(x => x.h), 'strain', tile.type);
-  const oilUse = Math.max(0.2, 1 - (roles.includes('lamplighter') ? 0.3 : 0) + partyMod(hs.map(x => x.h), 'oil', tile.type) - projFx('oil')) * (1 + OIL_DEPTH * (d - 1));
+  const oilUse = Math.max(0.2, 1 - (roles.includes('lamplighter') ? 0.3 : 0) + partyMod(hs.map(x => x.h), 'oil', tile.type) - projFx('oil') - hs.reduce((s, x) => s + (statOf(x.h, 'wits') - 5) * STAT_RULES.oil, 0)) * (1 + OIL_DEPTH * (d - 1));
   const warden = roles.includes('warden') ? 0.85 : 1;
+  // skills: party totals for the run triggers, plus who has which
+  const SK = {}; for (const x of hs) for (const id of x.h.skills || []) { const s = SKILLS[id]; if (s) for (const [kk, v] of Object.entries(s)) if (typeof v === 'number') SK[kk] = (SK[kk] || 0) + v; }
+  const has = (x, id) => (x.h.skills || []).includes(id), fn = x => x.h.name.split(' ')[0];
+  const who = key => hs.find(x => !x.down && (x.h.skills || []).some(id => SKILLS[id] && SKILLS[id][key]));
+  let flares = SK.flare || 0, powder = SK.powder || 0, holds = SK.hold || 0, calms = SK.calm ? 1 : 0, dredge = SK.dredge || 0;
+  const knock = (x, lines) => { if (holds > 0 && who('hold')) { holds--; x.hp = 1; lines.push(['good', `${fn(who('hold'))} held the line. ${fn(x)} stayed on their feet.`]); return false; } x.hp = 0; x.down = true; return true; };
+  const wits = Math.max(...hs.map(x => statOf(x.h, 'wits'))) - 5;
   const loot = {}, events = [], rt = roomTime(d);
   const lootMult = 1 + 0.35 * (d - 1);
   let oil = sup.oil, rations = sup.ration, bands = sup.bandage, tonics = sup.tonic || 0, used = { oil:0, ration:0, bandage:0, tonic:0 };
   const up = hs.filter(x => !x.down);
   const addStrain = (x, n) => { x.strain = clamp(x.strain + n * RUN_RISK.strain * O.strain * Math.max(0.2, strainMult + qMod(x.h, 'strain', tile.type)), 0, 100); if (x.strain >= 100 && !x.down) { x.down = true; return true; } return false; };
-  const roll = (k, n) => { const m = n * O.loot * (k === 'relic' || k === 'essence' ? 1 : lootMult) * (0.7 + r() * 0.6); let v = m >= 1 ? Math.round(m) : (r() < m ? 1 : 0); if (v > 0) loot[k] = (loot[k] || 0) + v; };
+  const roll = (k, n) => { const m = n * O.loot * (['salvage', 'brass'].includes(k) ? 1 + (SK.tinker || 0) : 1) * (k === 'relic' || k === 'essence' ? 1 : lootMult) * (0.7 + r() * 0.6); let v = m >= 1 ? Math.round(m) : (r() < m ? 1 : 0); if (v > 0) loot[k] = (loot[k] || 0) + v; };
   const findMult = 1 + projFx('loot') + hs.reduce((s, x) => s + qMod(x.h, 'loot', tile.type), 0) + (roles.includes('diver') && ['cove', 'wreck'].includes(tile.type) ? 0.25 : 0);
   const kinds = [];
   for (let i = 0; i < tile.rooms; i++) {
@@ -255,46 +272,59 @@ function simRun(tile, ids, sup, order, seed) {
     if (!live.length) { ok = false; break; }
     // light
     let dark = false;
-    if (oil >= oilUse) { oil -= oilUse; used.oil += oilUse; } else { dark = true; }
-    const darkM = dark ? 1.6 : 1;
-    for (const x of hs) if (!x.down) addStrain(x, RUN_RISK.walk * darkM);
+    if (oil >= oilUse) { oil -= oilUse; used.oil += oilUse; } else if (flares > 0) { flares--; lines.push(['good', `${fn(who('flare') || hs[0])} lit a flare.`]); } else { dark = true; }
+    const darkM = dark ? 1.6 : 1, dm = x => dark && !has(x, 'breath') ? 1.6 : 1;
+    for (const x of hs) if (!x.down) addStrain(x, RUN_RISK.walk * dm(x));
     if (dark && room === 0) lines.push(['bad', 'There was no oil to spare. The party went in dark.']);
     if (k === 'fight' || k === 'boss') {
-      let ehp = foeHp(d) * tide * (k === 'boss' ? RUN_RISK.bossHp : 0.8 + r() * 0.5), rounds = 0, edmg = foeDmg(d) * tide * (k === 'boss' ? 1.5 : 1);
-      const most = k === 'boss' ? RUN_RISK.bossRounds : RUN_RISK.rounds;
+      let ehp = foeHp(d) * tide * (k === 'boss' ? RUN_RISK.bossHp : 0.8 + r() * 0.5) * (['cove', 'wreck'].includes(tile.type) ? 1 - Math.min(0.5, SK.undertow || 0) : 1), rounds = 0, edmg = foeDmg(d) * tide * (k === 'boss' ? 1.5 : 1);
+      const most = k === 'boss' ? RUN_RISK.bossRounds : RUN_RISK.rounds, partyAtk = () => hs.filter(x => !x.down).reduce((s, x) => s + atk(x.h, tile.type), 0);
+      let pins = SK.pin ? 1 : 0;
+      // openers: free hits before the first round
+      for (const x of hs) if (!x.down) { if (has(x, 'opener')) ehp -= atk(x.h, tile.type) * SKILLS.opener.opener; if (k === 'boss' && has(x, 'volley')) { ehp -= atk(x.h, tile.type) * SKILLS.volley.volley; lines.push(['good', `${fn(x)} opened with a volley.`]); } }
+      if (k === 'fight' && powder > 0 && ehp > partyAtk() * 1.5) { powder--; ehp = 0; lines.push(['good', `${fn(who('powder') || hs[0])} lit the powder keg.`]); }
       while (ehp > 0 && rounds < most) {
         rounds++;
         const fighters = hs.filter(x => !x.down);
         if (!fighters.length) break;
-        ehp -= fighters.reduce((s, x) => s + atk(x.h, tile.type), 0) * (dark ? 0.8 : 1) * (0.85 + r() * 0.3);
+        ehp -= fighters.reduce((s, x) => s + atk(x.h, tile.type), 0) * (dark ? 0.8 : 1) * (rounds === 1 ? 1 + (SK.scatter || 0) : 1) * (0.85 + r() * 0.3);
         if (ehp <= 0) break;
+        if (pins > 0) { pins--; continue; }
         const front = fighters.filter(x => CLASSES[x.h.cls].line === 'front');
         const tgt = front.length && r() < 0.7 ? pick(r, front) : pick(r, fighters);
-        tgt.hp -= edmg * (0.8 + r() * 0.4) * warden * Math.max(0.5, 1 + qMod(tgt.h, 'guard', tile.type));
-        if (tgt.hp <= 0) { tgt.hp = 0; tgt.down = true; addStrain(tgt, 15); lines.push(['bad', `${tgt.h.name.split(' ')[0]} was knocked down.`]); }
+        tgt.hp -= edmg * (0.8 + r() * 0.4) * warden * Math.max(0.5, 1 + qMod(tgt.h, 'guard', tile.type)) * (CLASSES[tgt.h.cls].line === 'back' ? 1 - Math.min(0.5, SK.shield || 0) : 1);
+        if (tgt.hp <= 0 && knock(tgt, lines)) { addStrain(tgt, 15); lines.push(['bad', `${fn(tgt)} was knocked down.`]); }
       }
       const name = k === 'boss' ? tile.boss : pick(r, ['something with too many teeth', 'drowned things', 'a shape in the fog', 'eyes in the dark', 'grasping weed', 'pale crabs the size of dogs']);
-      for (const x of hs) if (!x.down || x.hp > 0) if (addStrain(x, (4 + 3 * Math.min(rounds, 8) ** 0.8) * darkM * (k === 'boss' ? 1.6 : 1))) lines.push(['bad', `${x.h.name.split(' ')[0]} is shaken and stops fighting.`]);
+      for (const x of hs) if (!x.down || x.hp > 0) if (addStrain(x, (4 + 3 * Math.min(rounds, 8) ** 0.8) * dm(x) * (k === 'boss' ? 1.6 : 1))) lines.push(['bad', `${x.h.name.split(' ')[0]} is shaken and stops fighting.`]);
       if (ehp <= 0) {
         roll('coins', (k === 'boss' ? 25 : 5) * (1 + d * 0.2)); for (const [lk, n] of Object.entries(T.loot)) if (lk === 'coins') roll(lk, n);
         if (d >= 5) roll('essence', 0.05 * (d - 3));
         if (k === 'boss') { roll('essence', 2 + d * 0.6); roll('relic', 0.6); }
-        lines.unshift([k === 'boss' ? 'good' : '', k === 'boss' ? `The party brought down ${name}.` : `Fought off ${name} in ${rounds} ${rounds === 1 ? 'blow' : 'blows'}.`]);
+        lines.unshift([k === 'boss' ? 'good' : '', k === 'boss' ? `The party brought down ${name}.` : rounds ? `Fought off ${name} in ${rounds} ${rounds === 1 ? 'blow' : 'blows'}.` : `Felled ${name} before it could strike.`]);
+        if (SK.rally) for (const x of hs) if (!x.down) x.strain = Math.max(0, x.strain - SK.rally);
       } else { lines.unshift(['bad', `Could not break ${name}.`]); ok = false; }
+      if (SK.mend) { const hurt = hs.filter(x => !x.down).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (hurt) hurt.hp = Math.min(hurt.max, hurt.hp + hurt.max * SK.mend); }
       if (bands > 0) for (const x of hs) if (!x.down && x.hp < x.max * 0.4 && bands > 0) { bands--; used.bandage++; x.hp = Math.min(x.max, x.hp + x.max * 0.4); }
+    } else if (k === 'trap' && dredge > 0) {
+      dredge--; for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 1.5 * findMult * (1 + (SK.find || 0)));
+      lines.push(['good', `${fn(who('dredge') || live[0])} dived under the trap and came up with a find.`]);
     } else if (k === 'trap') {
       const x = pick(r, live);
-      if (r() < 0.3) lines.push(['', `${x.h.name.split(' ')[0]} spotted a rotten floor in time.`]);
-      else { x.hp -= foeDmg(d) * tide * 1.4; if (x.hp <= 0) { x.hp = 0; x.down = true; } addStrain(x, 8 * darkM); lines.push(['bad', `${x.h.name.split(' ')[0]} ${pick(r, ['fell through rotten boards', 'was caught by a snapping line', 'breathed something foul'])}.`]); }
+      if (r() < Math.min(0.9, 0.3 + (SK.trap || 0) + wits * STAT_RULES.trap)) lines.push(['', `${x.h.name.split(' ')[0]} spotted a rotten floor in time.`]);
+      else { x.hp -= foeDmg(d) * tide * 1.4; if (x.hp <= 0) knock(x, lines); addStrain(x, 8 * dm(x)); lines.push(['bad', `${x.h.name.split(' ')[0]} ${pick(r, ['fell through rotten boards', 'was caught by a snapping line', 'breathed something foul'])}.`]); }
     } else if (k === 'find') {
-      for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 1.5 * findMult);
+      for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 1.5 * findMult * (1 + (SK.find || 0)));
+      if (SK.pearl) roll('coins', 8 * SK.pearl * (1 + d * 0.3));
       for (const x of live) x.strain = Math.max(0, x.strain - 3);
       lines.push(['good', pick(r, ['Found a sealed sea chest.', 'Picked over a drowned storehouse.', 'Found a dry corner full of useful things.', 'Pulled a bundle from the weed.'])]);
     } else {
-      if (rations >= live.length) { rations -= live.length; used.ration += live.length; for (const x of live) { x.strain = Math.max(0, x.strain - 15); x.hp = Math.min(x.max, x.hp + x.max * 0.25); } lines.push(['good', 'Made camp and ate. Strain −15.']); }
-      else { for (const x of live) x.strain = Math.max(0, x.strain - 5); lines.push(['', 'Made a cold camp with nothing to eat. Strain −5.']); }
+      const vig = SK.vigil || 0, heal = 0.25 * (1 + (SK.campheal || 0));
+      if (rations >= live.length) { rations -= live.length; used.ration += live.length; for (const x of live) { x.strain = Math.max(0, x.strain - 15 - vig); x.hp = Math.min(x.max, x.hp + x.max * heal); } lines.push(['good', `Made camp and ate. Strain −${15 + vig}.`]); }
+      else { for (const x of live) { x.strain = Math.max(0, x.strain - 5 - vig); if (SK.campheal) x.hp = Math.min(x.max, x.hp + x.max * 0.1); } lines.push(['', `Made a cold camp with nothing to eat. Strain −${5 + vig}.`]); }
     }
-    for (const x of hs) if (!x.down) x.xp += 6 * d * O.xp;
+    for (const x of hs) if (!x.down) x.xp += 6 * d * O.xp * (1 + (SK.bless || 0));
+    if (calms > 0) { const x = hs.find(y => !y.down && y.strain >= 60); if (x) { calms--; x.strain -= SKILLS.calm.calm; lines.push(['good', `${fn(who('calm') || x)} spoke a calm word to ${fn(x)}.`]); } }
     if (tonics > 0) for (const x of hs) if (!x.down && x.strain >= 70 && tonics > 0) { tonics--; used.tonic++; x.strain -= 30; lines.push(['', `${x.h.name.split(' ')[0]} took a calming tonic.`]); }
     // the room's loot for the room type
     if (k !== 'find') for (const [lk, n] of Object.entries(T.loot)) if (lk !== 'coins') roll(lk, n * 0.5 * findMult);
@@ -307,6 +337,7 @@ function simRun(tile, ids, sup, order, seed) {
     }
   }
   const done = ok && room >= kinds.length;
+  if (SK.home) for (const x of hs) x.strain = Math.max(0, x.strain - SK.home);
   if (events[0] && tide >= 1.25) events[0].lines.unshift(['bad', 'The fog was thick, and what lived in it was hungry.']);
   else if (events[0] && tide <= 0.8) events[0].lines.unshift(['good', 'A quiet tide. The fog lay thin.']);
   if (!done && O.drop && events.length) { for (const k in loot) loot[k] = Math.floor(loot[k] * (1 - O.drop)); events[events.length - 1].lines.push(['bad', 'They pressed on too far and left half their haul in the fog.']); }
@@ -374,7 +405,7 @@ function collect(run) {
   for (const id of run.ids) {
     const h = heroById(id); if (!h) continue;
     const r = o.heroes[id]; h.out = false; h.strain = r.strain; h.hp = r.hp;
-    if (gainXp(h, r.xp)) ups.push(`${h.name} reached level ${h.lv}.${perkDue(h) ? ' A perk is ready to choose on their sheet.' : ''}`);
+    if (gainXp(h, r.xp)) ups.push(`${h.name} reached level ${h.lv}.${skillDue(h) ? ' A second skill is ready to choose on their sheet.' : perkDue(h) ? ' A perk is ready to choose on their sheet.' : ''}`);
     if (o.quirks[id] && !h.quirks.includes(o.quirks[id])) h.quirks.push(o.quirks[id]);
   }
   if (o.trinket && TRINKETS[o.trinket]) chestAdd(o.trinket);
@@ -645,17 +676,20 @@ function pMap() {
 }
 const wearing = h => (h.trinkets || []).filter(Boolean);
 function heroRow(h, extra = '') {
-  const status = h.out ? '<span class="bw-tag ok">Out</span>' : perkDue(h) ? '<span class="bw-tag ok">Perk ready</span>' : h.strain >= 75 ? '<span class="bw-tag">Shaken</span>' : h.bed ? `<span class="bw-tag ok">${h.bed === 'chapel' ? 'At prayer' : 'Resting'}</span>` : '';
+  const status = h.out ? '<span class="bw-tag ok">Out</span>' : skillDue(h) ? '<span class="bw-tag ok">Skill ready</span>' : perkDue(h) ? '<span class="bw-tag ok">Perk ready</span>' : h.strain >= 75 ? '<span class="bw-tag">Shaken</span>' : h.bed ? `<span class="bw-tag ok">${h.bed === 'chapel' ? 'At prayer' : 'Resting'}</span>` : '';
   return `<button class="bw-panel bw-hero herobtn" data-hero="${h.id}" ${extra}>${portrait(h)}<div class="bw-hero-body"><div class="bw-hero-name"><b>${esc(h.name)}</b><span>${CLASSES[h.cls].name} ${h.lv}</span>${status}</div>
-    ${bar(h.strain, strainCls(h.strain), `${h.name} strain`)}<div class="bw-meta"><span>${strainWord(h.strain)} ${Math.round(h.strain)}${h.hp < 0.99 ? ` · health ${Math.round(h.hp * 100)}%` : ''}</span><span class="q">${h.quirks.map(q => `<i class="${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</i>`).join(', ')}</span></div>${wearing(h).length ? `<div class="bw-meta"><span>Wears ${wearing(h).map(t => esc(TRINKETS[t].name)).join(', ')}</span></div>` : ''}</div></button>`;
+    ${bar(h.strain, strainCls(h.strain), `${h.name} strain`)}<div class="bw-meta"><span>${strainWord(h.strain)} ${Math.round(h.strain)}${h.hp < 0.99 ? ` · health ${Math.round(h.hp * 100)}%` : ''}</span><span class="q">${h.quirks.map(q => `<i class="${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</i>`).join(', ')}</span></div><div class="bw-meta"><span>${statLine(h)}</span><span>${esc(skillNames(h))}</span></div>${wearing(h).length ? `<div class="bw-meta"><span>Wears ${wearing(h).map(t => esc(TRINKETS[t].name)).join(', ')}</span></div>` : ''}</div></button>`;
 }
+// Stats and skills in one short line, for rows and recruit cards.
+const statLine = h => Object.keys(STATS).map(k => `${STATS[k].short} <b>${h.lv != null && h.cls ? statOf(h, k) : (h.stats || {})[k] || 5}</b>`).join(' · ');
+const skillNames = h => (h.skills || []).map(k => SKILLS[k] ? SKILLS[k].name : '').filter(Boolean).join(', ');
 function pParty() {
   const bd = beds().length;
   let html = heading(`Roster · ${S.heroes.length} of ${rosterCap()}`) + `<p class="small dim">${bd} ${bd === 1 ? 'bed' : 'beds'} in town. The most strained heroes rest in them first and recover faster.</p>`;
   html += S.heroes.slice().sort((a, b) => a.out - b.out || b.lv - a.lv).map(h => heroRow(h)).join('');
   html += heading('The tavern') + `<p class="small dim">Keepers looking for work. New faces arrive ${timer(S.recruitAt, 'in ')}.</p>`;
   html += S.recruits.length ? S.recruits.map((r, i) => `<div class="bw-panel bw-hero">${portrait(r)}<div class="bw-hero-body"><div class="bw-hero-name"><b>${esc(r.name)}</b><span>${CLASSES[r.cls].name} ${r.lv}</span></div>
-    <div class="bw-meta"><span>${esc(CLASSES[r.cls].perk)}</span></div><div class="bw-meta"><span class="q">${r.quirks.map(q => `<i class="${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</i>`).join(', ') || 'No quirks yet'}</span></div></div>
+    <div class="bw-meta"><span>${esc(CLASSES[r.cls].perk)}</span></div><div class="bw-meta"><span>${statLine(r)}</span></div>${(r.skills || []).map(k => SKILLS[k] ? `<div class="bw-meta"><span><span class="bw-chip good">${esc(SKILLS[k].name)}</span> ${esc(SKILLS[k].text)}</span></div>` : '').join('')}<div class="bw-meta"><span class="q">${r.quirks.map(q => `<i class="${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</i>`).join(', ') || 'No quirks yet'}</span></div></div>
     <button class="bw-btn" data-hire="${i}" ${S.heroes.length < rosterCap() && have('coins') >= recruitCost() ? '' : 'disabled'}>Hire ${fmt(recruitCost())}</button></div>`).join('') : '<p class="small dim">Nobody at the bar right now.</p>';
   if (S.heroes.length >= rosterCap()) html += '<p class="small dim">The roster is full. A bigger tavern makes room for more.</p>';
   return html + chestPanel();
@@ -812,12 +846,13 @@ function partyPanel(sel) {
   const has = c => sel.some(h => h.cls === c), front = sel.filter(h => CLASSES[h.cls].line === 'front').length;
   const perks = [...new Set(sel.map(h => h.cls))].map(c => `<span class="bw-chip good">${esc(CLASSES[c].name)}: ${esc(CLASSES[c].perk.replace(/\.$/, ''))}</span>`);
   const party = sel.flatMap(h => h.quirks.filter(q => QUIRKS[q].party).map(q => `<span class="bw-chip ${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</span>`).concat(wearing(h).map(trinketChip)));
+  const skills = sel.flatMap(h => (h.skills || []).filter(k => SKILLS[k]).map(k => `<span class="bw-chip good" title="${esc(SKILLS[k].text)}">${esc(SKILLS[k].name)}</span>`));
   const gaps = [];
   if (!front) gaps.push('No front line: every blow can land on your back line.');
   if (!has('lamplighter')) gaps.push('No lamplighter: the lantern burns full oil.');
   if (!has('chaplain')) gaps.push('No chaplain: strain builds at full speed.');
   const g = Object.entries(GEAR).map(([k, x]) => `${x.tiers[S.gear[k]].name} ${x.name.toLowerCase()}`).join(', ');
-  return `<div class="bw-panel"><span class="bw-label">The party</span><div class="row wrap">${perks.join('')}${party.join('')}</div>
+  return `<div class="bw-panel"><span class="bw-label">The party</span><div class="row wrap">${perks.join('')}${skills.join('')}${party.join('')}</div>
     ${gaps.map(t => `<p class="small warnc">${esc(t)}</p>`).join('')}
     <p class="small dim">Shared gear: ${esc(g)}. Better gear comes from the Workshop in town.</p></div>`;
 }
@@ -829,8 +864,21 @@ function heroSheet(h) {
     <div class="row"><span class="bw-label">Strain</span>${bar(h.strain, strainCls(h.strain), 'Strain')}<span class="bw-stat"><small>${Math.round(h.strain)}</small></span></div>
     <p class="small">Attack ${atk(h).toFixed(1)} · health ${Math.round(maxHp(h))}${h.hp < 0.99 ? ` (${Math.round(h.hp * 100)}%)` : ''} · power ${power(h)}</p>`;
   s += h.quirks.length ? `<ul class="qlist">${h.quirks.map(q => { const Q = QUIRKS[q]; return `<li><span class="bw-chip ${Q.good ? 'good' : 'bad'}">${esc(Q.name)}</span><span class="small dim">${quirkText(Q)}</span>${!Q.good && S.b.chapel.lv ? `<button class="bw-btn" data-cure="${h.id}:${q}" ${have('relic') >= 1 && !h.out ? '' : 'disabled'}>Lift (1 relic)</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="small dim">No quirks yet. The fog will give them some.</p>';
-  s += perkPanel(h) + trinketSlots(h);
+  s += statPanel(h) + skillPanel(h) + perkPanel(h) + trinketSlots(h);
   if (!h.out && S.heroes.length > 1) s += `<button class="bw-btn wide" data-dismiss="${h.id}">Let ${esc(h.name.split(' ')[0])} go</button>`;
+  return s;
+}
+// Stats: rolled at hire, the main one grows every few levels.
+function statPanel(h) {
+  const main = mainStat(h.cls);
+  return heading('Stats') + Object.entries(STATS).map(([k, x]) => `<div class="row"><span class="bw-label">${esc(x.name)}</span>${bar(statOf(h, k) / STAT_RULES.max * 100, 'solid', x.name)}<span class="bw-stat"><small>${statOf(h, k)}</small></span></div><p class="small dim">${esc(x.text)}${k === main ? ` Grows by 1 every ${STAT_RULES.every} levels.` : ''}</p>`).join('');
+}
+// Skills: one rolled at hire, a second chosen at SKILL_SECOND from the rest of the class's pool.
+function skillPanel(h) {
+  const own = (h.skills || []).filter(k => SKILLS[k]);
+  let s = heading('Skills') + `<ul class="qlist">${own.map(k => `<li><span class="bw-chip good">${esc(SKILLS[k].name)}</span><span class="small dim">${esc(SKILLS[k].text)}</span></li>`).join('')}</ul>`;
+  if (skillDue(h) && !h.out) s += `<div class="perk due"><span class="bw-label">Level ${SKILL_SECOND} · choose a second skill</span>${classSkills(h.cls).filter(k => !own.includes(k)).map(k => `<div class="row between perkopt"><span class="small"><span class="bw-chip">${esc(SKILLS[k].name)}</span> ${esc(SKILLS[k].text)}</span><button class="bw-btn primary" data-skill="${h.id}:${k}">Choose</button></div>`).join('')}</div>`;
+  else if (own.length < 2) s += `<p class="small dim">A second skill at level ${SKILL_SECOND}.</p>`;
   return s;
 }
 function quirkText(Q) {
@@ -975,7 +1023,7 @@ function render() {
   $('#nav [data-nav="map"]').classList.toggle('ping', back > 0 || ready);
   const town = BUILDINGS.some(b => unlocked(b) && !S.b[b.id].lv && canPay(buildCost(b.id)));
   $('#nav [data-nav="town"]').classList.toggle('ping', idle() > 0 || town);
-  const gift = (Object.keys(S.chest).length > 0 && S.heroes.some(h => !h.out && h.trinkets.includes(null))) || S.heroes.some(h => !h.out && perkDue(h));
+  const gift = (Object.keys(S.chest).length > 0 && S.heroes.some(h => !h.out && h.trinkets.includes(null))) || S.heroes.some(h => !h.out && (perkDue(h) || skillDue(h)));
   $('#nav [data-nav="party"]').classList.toggle('ping', gift || (S.recruits.length > 0 && S.heroes.length < rosterCap() && have('coins') >= recruitCost()));
   $('#nav [data-nav="lamp"]').classList.toggle('ping', !!(LAMP[S.lamp + 1] && canPay(LAMP[S.lamp + 1].cost)) || !!S.storm.sim);
   $('#next').innerHTML = nextUp();
@@ -1033,6 +1081,7 @@ document.addEventListener('click', e => {
   else if (d.keep) { const [id, f] = d.keep.split(':'); S.keep[id] = +f; if (+f === 1) delete S.keep[id]; quay(); save(); renderSheet(); }
   else if (d.proj) { const p = PROJECTS.find(x => x.id === d.proj), c = p && projCost(p); if (p && !S.works && (S.proj[p.id] || 0) < p.stages && canPay(c)) { pay(c); S.works = { id:p.id, start:now(), end:now() + projTime(p) }; toast(`The crew starts on ${p.name} ${stageName((S.proj[p.id] || 0) + 1)}`); save(); } }
   else if ('buffs' in d) { openSheet({ k:'buffs' }); return; }
+  else if (d.skill) { const [id, k] = d.skill.split(':'), h = heroById(+id); if (h && skillDue(h) && !h.out && SKILLS[k] && SKILLS[k].cls === h.cls && !h.skills.includes(k)) { h.skills.push(k); toast(`${h.name} learned ${SKILLS[k].name}`); save(); renderSheet(); } }
   else if (d.perk) {
     const [id, i, c] = d.perk.split(':').map(Number), h = heroById(id);
     if (h && !h.out && h.lv >= PERK_LEVELS[i] && h.perks[i] !== c) {
@@ -1042,7 +1091,7 @@ document.addEventListener('click', e => {
   }
   else if (d.unequip) { const [id, i] = d.unequip.split(':'), h = heroById(+id); if (h && !h.out && h.trinkets[+i]) { chestAdd(h.trinkets[+i]); h.trinkets[+i] = null; save(); renderSheet(); } }
   else if (d.sellt) { const t = TRINKETS[d.sellt]; if (t && S.chest[d.sellt] && (t.rank < 3 || S.chest[d.sellt] > 1 || confirmOnce(b, 'Tap again to sell it'))) { chestAdd(d.sellt, -1); add('coins', t.val); toast(`Sold the ${t.name.toLowerCase()} for ${fmt(t.val)} coins`); save(); } else return; }
-  else if (d.hire) { const r = S.recruits[+d.hire], c = recruitCost(); if (r && have('coins') >= c && S.heroes.length < rosterCap()) { add('coins', -c); S.heroes.push(hero(S.nextId++, r.name, r.cls, r.quirks, r.lv)); S.recruits.splice(+d.hire, 1); toast(`${r.name} signed on`); save(); } }
+  else if (d.hire) { const r = S.recruits[+d.hire], c = recruitCost(); if (r && have('coins') >= c && S.heroes.length < rosterCap()) { add('coins', -c); S.heroes.push(hero(S.nextId++, r.name, r.cls, r.quirks, r.lv, r.stats, r.skills)); S.recruits.splice(+d.hire, 1); toast(`${r.name} signed on`); save(); } }
   else if (d.dismiss) { const id = +d.dismiss, h = heroById(id); if (h && confirmOnce(b, `Tap again to let ${h.name.split(' ')[0]} go`)) { for (const t of wearing(h)) chestAdd(t); S.heroes = S.heroes.filter(x => x.id !== id); closeSheet(); toast(`${h.name} packed up and left`); save(); } else return; }
   else if (d.cure) { const [id, q] = d.cure.split(':'), h = heroById(+id); if (h && have('relic') >= 1) { add('relic', -1); h.quirks = h.quirks.filter(x => x !== q); toast('The sister lifted it'); save(); renderSheet(); } }
   else if (d.work) { const [id, n] = d.work.split(':'), st = S.b[id]; const v = st.w + +n; if (v >= 0 && v <= slots(id) && (+n < 0 || idle() > 0)) { st.w = v; save(); } }
