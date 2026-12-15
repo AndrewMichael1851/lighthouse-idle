@@ -355,7 +355,7 @@ const TRINKET_DROP = { base:0.12, perD:0.02, max:0.35, bossAgain:0.25 };
 // Hero skill trees (they replaced perk choices in Dec 2026). Each class has three branches, bought in order.
 // A hero earns a point every TREE.every levels. Ranks 1 to 4 each add the branch's fx (quirk keys);
 // rank 5 teaches the branch's skill, or gives alt if the hero already knows it. A reset costs TREE.reset coins a level.
-const TREE = { every:2, costs:[1, 1, 2, 2, 3], reset:40 };
+const TREE = { every:2, costs:[1, 2, 2, 3, 3], reset:40 };
 const TREES = {
   harpooner:   [ { id:'brawler',  name:'Brawler',  blurb:'Hits first and hard.',             fx:{ atk:0.06 },                skill:'opener',  alt:{ atk:0.15 } },
                  { id:'hunter',   name:'Hunter',   blurb:'Reads the shore for spoils.',       fx:{ loot:0.06 },               skill:'haul',    alt:{ loot:0.15 } },
