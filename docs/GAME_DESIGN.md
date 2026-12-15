@@ -64,6 +64,16 @@ Stages take time. Paying for a stage hands it to the town's one works crew, whic
 
 Deeper tiles are darker: oil burned per room grows 12% per danger level past 1, so supplies matter more the further out a party goes.
 
+## The Keeper's chart
+
+A lasting tree, phase 2 of the progression plan. It's paid for in marks, which come only from progress: 1 per tile charted, 2 more per beacon, 1 per keeper's log entry and 1 per storm held. Marks are counted from the save, so old saves have theirs at once. There are four branches of six, each bought in order (`CHART` in data.js):
+- **Expeditions:** less oil, less strain, a second and third boat (more parties at once), experience, hero power.
+- **Town:** faster work, bigger stores, a better quay price, room for villagers, faster project builds.
+- **Storms:** stronger walls and lamp, heroes hit harder on the walls, weaker storms.
+- **Fortune:** loot, trinket finds, cheaper recruits, more roster room, more fog essence.
+
+The chart costs 49 marks in all. A two-week game earns about 70, so later branches can be added. The Map shows the chart under the log, and the Map tab gets a dot when you can afford a new mark.
+
 ## Heroes
 
 Six classes, two lines. Front line takes most hits.
@@ -92,6 +102,7 @@ A 0 to 100 meter per hero. Every room walked, fights, traps and darkness raise i
 
 - Steady under 50, Uneasy 50 to 74, Shaken at 75 and up. Shaken heroes don't go out and can't stand the walls.
 - At 100 during a run, a hero stops fighting. When the party turns back depends on its orders (below).
+- A "What is strain?" sheet (on the hero sheet and in the planner) explains all of this using the live numbers.
 - At home strain falls 10 an hour. In a bed: tavern and infirmary 3 times as fast, chapel 5 times. The most strained heroes get the beds first.
 
 ## Expeditions
@@ -159,6 +170,7 @@ Ideas that fit the pillars, roughly in order. None are promised.
 
 | Date | Decision |
 |---|---|
+| 2026-12-15 | The Keeper's chart (phase 2): a 24-node lasting tree paid for in marks from progress, never coins. Plus a strain explainer, after Andrew asked what strain does. |
 | 2026-12-15 | Hero stats and skills (phase 1 of 3; Andrew picked all four: stats and skills, then a global Keeper's chart, then per-hero skill trees replacing perks). Foes got a little tougher to match. |
 | 2026-12-14 | Risk pass (Andrew: "every expedition succeeds", picked curve plus run orders): a per-run tide, stronger early foes with gentler growth, strain per room and 1.5 times strain, softer guardians, bad quirks at strain 80, and Cautious/Steady/Bold orders replacing the turn-back setting. Measured: every reachable tile was 100% before, the next danger 0%. |
 | 2026-12-14 | Project stages take build time with one works crew, and finished projects show as lasting-bonus chips in the Next up strip (Andrew asked for weight and visible buffs). |

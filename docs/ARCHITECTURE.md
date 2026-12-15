@@ -46,6 +46,7 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 | `storm` | `next` time, `count`, `held`, the live `sim`, the `last` report |
 | `damaged` | Building id to the time storm damage ends |
 | `goal`, `st` | Keeper's log position, records. (`retreat`, the old turn-back setting, is no longer read.) |
+| `chart` | Keeper's chart node id to true once marked. Marks are not stored: `marksEarned()` counts them from the save and `marks()` takes off what was spent |
 | `order` | The last run order used (`ORDERS` key); the planner starts on it |
 
 `fresh()` defines every field. Loading merges a save over `fresh()`, so new fields get defaults.
@@ -64,7 +65,7 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 - `live()` (once a second) refreshes `RT = rates()`, timers (`data-end`), store amounts and rates (`data-res`) and saving-up bars (`data-cost`). When a cost becomes payable or a Next up timer runs out it sets `dirty`, so the next second re-renders.
 - `cycles()` (every frame, Town screen only) moves building cycle bars (`data-cyc`) and the next-villager bar (`data-pop`), and floats up gains that `produce()` queued in `POPS`.
 - `rates()` gives the change a minute from town work as the stores stand: a building short of an input runs only as fast as that input comes in. `saving(cost)` uses it to say how far along a cost is and when town work will cover it.
-- `quay()` runs at the end of every `produce()` step: anything over `keepAt(k)` (the cap from `STORE` and the warehouse level, times the keep share) becomes coins at `quayRate()`. `rates()` reports stores passing their gains to the quay in `sold`. `projFx(key)` sums project bonuses; `period`, `atk`, `maxHp`, `gainXp`, `recover`, storm strength, oil use and loot read it.
+- `quay()` runs at the end of every `produce()` step: anything over `keepAt(k)` (the cap from `STORE` and the warehouse level, times the keep share) becomes coins at `quayRate()`. `rates()` reports stores passing their gains to the quay in `sold`. `projFx(key)` sums project bonuses and, for keys without a building, Keeper's chart bonuses (`chartFx`); `period`, `atk`, `maxHp`, `gainXp`, `recover`, storm strength, oil use and loot read it.
 - `qOf(h)` returns a hero's quirks, worn trinkets, chosen perks (`PERKS[cls][tier][pick]`), skills and `statFx(h)` (stats as atk, hp, loot and strain) together, so every modifier (`qMod`, `partyMod`, `atk`, `maxHp`, damage taken via `guard`) counts both. `rollTrinket` runs at the end of `simRun` from the run's seed, so the find is fixed when the party sets out; `collect` puts it in `S.chest`.
 - The planner (`planSheet`, `partyPanel`) reads supply text from `RES[k].use` and line text from `LINES` in data.js.
 - `nextUp()` builds the Next up strip (`#next`): the three soonest of parties back, a log entry to claim, the storm, idle villagers or the next villager, and new recruits.
@@ -119,5 +120,6 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 | `__bw.S()` | The live save state |
 | `__bw.sim(tileId, heroIds, supplies?)` | Rolls one run and returns the outcome |
 | `__bw.odds(tileId, heroIds, supplies?, order?)` | The planner's odds |
+| `__bw.marks()`, `marksEarned()`, `chartOpen(node)`, `chartNodes`, `maxParties()` | The Keeper's chart, for the bot |
 | `__bw.skip(ms)` | Moves the game clock forward, as if you were away |
 | `__bw.send`, `__bw.collect`, `__bw.openTile`, `__bw.buildCost`, `__bw.recruitCost`, `__bw.render` | Engine functions for scripts |

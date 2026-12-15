@@ -33,6 +33,8 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
       for (let g = 0; g < 10; g++) { const bt = $$('[data-build]').find(x => !x.disabled); if (!bt) break; click(bt); }
       for (const bt of $$('[data-gear]')) if (!bt.disabled) click(bt);
       for (const bt of $$('[data-proj]')) if (!bt.disabled) click(bt);
+      // the Keeper's chart: a second boat first, then the cheapest open mark
+      { const N = B.chartNodes, open = B.chartOpen, mk = B.marks; for (let g = 0; g < 30; g++) { const n = N.filter(x => open(x) && x.cost <= mk()).sort((a, b) => (b.id === 'boat2') - (a.id === 'boat2') || a.cost - b.cost)[0]; if (!n) break; B.S().chart[n.id] = true; } }
       // heroes: take the first perk on offer and wear any trinket in the chest
       { const S3 = B.S(), PL = eval('PERK_LEVELS'); for (const h of S3.heroes) { if (h.out) continue; PL.forEach((lv, i) => { if (h.lv >= lv && h.perks[i] == null) h.perks[i] = 0; }); if (h.lv >= eval('SKILL_SECOND') && h.skills && h.skills.length < 2) { const k = Object.keys(eval('SKILLS')).find(k => eval('SKILLS')[k].cls === h.cls && !h.skills.includes(k)); if (k) h.skills.push(k); } for (let i = 0; i < 2; i++) if (!h.trinkets[i]) { const t = Object.keys(S3.chest)[0]; if (t) { h.trinkets[i] = t; S3.chest[t]--; if (!S3.chest[t]) delete S3.chest[t]; } } } }
       nav('lamp');
@@ -44,7 +46,7 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
       nav('map');
       const TL = eval('TILES');
       for (let g = 0; g < 3; g++) {
-        const S2 = B.S(); const active = S2.runs.filter(r => !r.done).length, max = 1 + Object.keys(S2.beacons).length;
+        const S2 = B.S(); const active = S2.runs.filter(r => !r.done).length, max = B.maxParties();
         if (active >= max) break;
         const ready = S2.heroes.filter(h => !h.out && h.strain < 45).sort((a, b) => a.strain - b.strain).slice(0, 4).map(h => h.id);
         if (ready.length < 3) break;
@@ -69,7 +71,7 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
       await new Promise(r => setTimeout(r, 0));
     }
     const S = B.S();
-    return { marks, end:{ cleared:Object.keys(S.cleared).length, lamp:S.lamp, goal:S.goal, heroes:S.heroes.map(h => `${h.cls}${h.lv}:${Math.round(h.strain)}:${h.quirks.length}`).join(' '), res:Object.fromEntries(Object.entries(S.res).map(([k, v]) => [k, Math.round(v)])), b:Object.fromEntries(Object.entries(S.b).map(([k, v]) => [k, v.lv + '/' + v.w])), gear:S.gear, def:S.def, proj:S.proj, quay:Math.round(S.st.quay || 0), pop:S.pop, storms:S.storm } };
+    return { marks, end:{ cleared:Object.keys(S.cleared).length, lamp:S.lamp, goal:S.goal, heroes:S.heroes.map(h => `${h.cls}${h.lv}:${Math.round(h.strain)}:${h.quirks.length}`).join(' '), res:Object.fromEntries(Object.entries(S.res).map(([k, v]) => [k, Math.round(v)])), b:Object.fromEntries(Object.entries(S.b).map(([k, v]) => [k, v.lv + '/' + v.w])), gear:S.gear, def:S.def, proj:S.proj, chart:Object.keys(S.chart || {}).length, quay:Math.round(S.st.quay || 0), pop:S.pop, storms:S.storm } };
   }, { DAYS, CHECK });
   console.log(JSON.stringify(out, null, 1));
   if (process.argv[4]) { for (const t of ['map', 'party', 'town', 'lamp']) { await p.evaluate(k => { const c = document.querySelector('#sheet [data-close]'); if (c && !document.querySelector('#sheet').hidden) c.click(); document.querySelector(`#nav [data-nav="${k}"]`).click(); document.querySelector('#main').scrollTop = 0; }, t); await p.waitForTimeout(300); await p.screenshot({ path: `/tmp/m-${t}.png` }); }
