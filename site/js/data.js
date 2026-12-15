@@ -442,6 +442,6 @@ const BOUNTIES = {
   tile:  { text:'Clear {tile} {times}',                           n:[2, 3], pay:1.1, tip:'Each clear also counts toward its mastery stars.' },
   bring: { text:'Bring home {n} {res}',                                  n:[2, 3], pay:1,   tip:'From any run, cleared or not.' },
   deep:  { text:'Clear a tile of danger {d} or more',                    n:[1, 1], pay:1.4, d:0, tip:'Your deepest charted waters.' },
-  bold:  { text:'Clear a tile of danger {d} or more on Bold orders',     n:[1, 1], pay:1.6, d:-1, tip:'Bold presses on for more loot. Pick it in the planner.' },
+  bold:  { text:'Clear a tile of danger {d} or more on Bold orders',     n:[1, 1], pay:1.6, d:-1, tip:'Bold is riskier but richer. Pick it in the planner.' },
   calm:  { text:'Clear a tile of danger {d} or more with nobody above 50 strain', n:[1, 1], pay:1.4, d:-2, tip:'Rested heroes, rations and a chaplain help.' },
 };
