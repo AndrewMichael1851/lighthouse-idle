@@ -12,8 +12,8 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART };', ctx, { filename: 'site/js/data.js' })
-const { RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART };', ctx, { filename: 'site/js/data.js' })
+const { MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART } = ctx.__t
 
 const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
 const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
@@ -79,10 +79,6 @@ if (!/const CACHE = '[^']+'/.test(sw)) bad('site/sw.js: no CACHE name found')
 if (!files) bad('site/sw.js: no FILES list found')
 else for (const f of files[1].match(/'[^']*'/g).map((s) => s.slice(1, -1))) if (f !== './' && !existsSync(join(site, f))) bad(`site/sw.js: caches "${f}", which does not exist in site/`)
 
-if (problems.length) {
-  console.error(`Content check found ${problems.length} problem${problems.length > 1 ? 's' : ''}:\n  ` + problems.join('\n  '))
-  process.exit(1)
-}
 // Trinkets: known effect keys, valid ranks, tile types and guardian tiles; supplies explain themselves; lines exist.
 const TKEYS = new Set(['name', 'rank', 'val', 'text', 'where', 'party', 'boss', 'atk', 'hp', 'strain', 'oil', 'loot', 'xp', 'guard'])
 for (const [id, t] of Object.entries(TRINKETS)) {
@@ -139,4 +135,22 @@ if (!(SKILL_SECOND > 1) || !(STAT_RULES.max >= 10)) bad('SKILL_SECOND and STAT_R
     for (const n of b.nodes) { if (ids.has(n.id)) bad(`CHART: duplicate node id "${n.id}"`); ids.add(n.id)
       if (!(n.cost >= 1) || !n.name || !n.text) bad(`CHART.${n.id}: needs name, text and a cost of 1 or more`)
       for (const k of Object.keys(n.fx)) if (!fxKeys.includes(k)) bad(`CHART.${n.id}: unknown effect "${k}"`) } } }
-console.log(`Content check passed: ${Object.keys(RES).length} resources, ${BUILDINGS.length} buildings, ${Object.keys(CLASSES).length} classes, ${Object.keys(QUIRKS).length} quirks, ${Object.keys(TRINKETS).length} trinkets, ${PROJECTS.length} projects, ${TILES.length} tiles, ${GOALS.length} goals.`)
+// Tile mastery: five rising star thresholds; milestones rise, fit the chart and use the chart's effect keys.
+{ const fxKeys = ['oil', 'strain', 'xp', 'power', 'loot', 'quay', 'storm', 'parties', 'roster', 'pop', 'work', 'cap', 'works', 'wall', 'lamp', 'watch', 'trinket', 'recruit', 'essence']
+  if (MASTERY.stars.length !== 5 || MASTERY.stars.some((c, i) => !(c >= 1) || (i && c <= MASTERY.stars[i - 1]))) bad('MASTERY.stars: five rising clear counts, starting at 1 or more')
+  for (const f of ['loot', 'strain', 'quick']) if (!(MASTERY[f] >= 0 && MASTERY[f] < 1)) bad(`MASTERY.${f} must be a share from 0 to 1`)
+  MASTERY.milestones.forEach((m, i) => { if (!m.name || !m.text || !(m.at > (i ? MASTERY.milestones[i - 1].at : 0))) bad(`MASTERY milestone ${i}: needs name, text and a rising star count`)
+    if (m.at > TILES.length * 5) bad(`MASTERY milestone "${m.name}" needs more stars than the chart has`)
+    for (const k of Object.keys(m.fx)) if (!fxKeys.includes(k)) bad(`MASTERY milestone "${m.name}": unknown effect "${k}"`) }) }
+// The bounty board: the engine knows each kind, and every kind can be read.
+for (const k of ['type', 'tile', 'bring', 'deep', 'bold', 'calm']) if (!BOUNTIES[k]) bad(`BOUNTIES: the engine needs "${k}"`)
+for (const [k, b] of Object.entries(BOUNTIES)) { if (!b.text || !b.tip || !(b.pay > 0) || !(b.n[0] >= 1 && b.n[1] >= b.n[0])) bad(`BOUNTIES.${k}: needs text, tip, pay and an n range`) }
+for (const f of ['slots', 'first', 'every', 'lasts', 'opens', 'coins', 'grow']) if (!(BOUNTY[f] > 0)) bad(`BOUNTY.${f} must be above 0`)
+if (BOUNTY.first > BOUNTY.slots) bad('BOUNTY.first is more than the board holds')
+for (const id of ['star3', 'bounty5', 'stars50']) if (!GOALS.some(g => g.id === id)) bad(`GOALS: the engine checks "${id}"`)
+
+if (problems.length) {
+  console.error(`Content check found ${problems.length} problem${problems.length > 1 ? 's' : ''}:\n  ` + problems.join('\n  '))
+  process.exit(1)
+}
+console.log(`Content check passed: ${Object.keys(RES).length} resources, ${BUILDINGS.length} buildings, ${Object.keys(CLASSES).length} classes, ${Object.keys(QUIRKS).length} quirks, ${Object.keys(TRINKETS).length} trinkets, ${PROJECTS.length} projects, ${TILES.length} tiles, ${GOALS.length} goals, ${MASTERY.milestones.length} mastery milestones, ${Object.keys(BOUNTIES).length} bounty kinds.`)

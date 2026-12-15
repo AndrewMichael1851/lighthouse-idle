@@ -4,6 +4,10 @@ What changed in each release, newest first. Add a line under **Unreleased** in t
 
 ## Unreleased
 
+- **Tile mastery.** Every clear of a tile earns toward five stars (at 1, 3, 6, 10 and 15 clears). Each star gives that tile 8% more loot and 4% less strain, and five stars make runs there 20% quicker. Stars show as pips on the chart. Stars across the chart reach nine lasting milestones, from more experience to stronger heroes. A Tile mastery panel under the chart shows the next one. Old saves get their stars at once from past clears.
+- **Bounty board.** Once 3 tiles are charted, the Map posts up to 3 bounties, such as "Clear cove tiles twice", "Bring home 40 stone" or "Clear a tile of danger 6 or more on Bold orders". They pay coins, fog essence, sometimes a relic or a trinket. A new one goes up every 3 hours and each stays 12; nothing is lost when one comes down. Reports say which bounties a run moved along.
+- Three new keeper's log entries after the Heart of the Fog.
+- The content check now also catches mistakes in the Keeper's chart (it stopped too early before).
 - **Quicker Town.** A sticky jump bar (Stores, Projects, Buildings) sits at the top of Town, and each section folds down to a one-line summary when you tap its heading, such as "7 built · 2 ready to raise". Folds are remembered.
 - **The Keeper's chart.** A lasting tree on the Map with four branches (Expeditions, Town, Storms, Fortune) of six marks each. It's paid for in marks earned only from progress: tiles charted, beacons, log entries and storms held. Old saves count theirs at once. It includes a second and third boat for more parties at once, faster town work, stronger walls, more loot and more.
 - **What is strain?** Tap it on the hero sheet or in the planner for a plain explanation of what raises strain, what it does and what lowers it.

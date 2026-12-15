@@ -17,6 +17,7 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
       for (let i = 0; i < 6; i++) { const c = document.querySelector('#sheet [data-collectall], #sheet [data-close]'); if (!document.querySelector('#sheet').hidden && c) click(c); }
       nav('map');
       click(document.querySelector('[data-claim]'));
+      for (const bt of $$('[data-bounty]')) click(bt);
       for (const c of $$('[data-collect]')) { click(c); click(document.querySelector('#sheet [data-close]')); }
       const S = B.S();
       // town: workers round robin
@@ -55,7 +56,9 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
           if (!B.openTile(t.id) || S2.runs.some(r => !r.done && r.tile === t.id)) continue;
           const sup = { oil:Math.min(S2.res.oil || 0, Math.ceil(t.rooms * (1 + 0.12 * (t.d - 1)))), ration:Math.min(S2.res.ration || 0, t.rooms > 4 ? ready.length : 0), bandage:Math.min(S2.res.bandage || 0, 2), tonic:Math.min(S2.res.tonic || 0, t.d >= 5 ? 2 : 0) };
           const o = B.odds(t.id, ready, sup), cl = S2.cleared[t.id];
-          const score = !cl && o.win >= 0.55 ? 100 + t.d : cl && o.win >= 0.8 ? t.d : -1;
+          // a cleared tile that moves a bounty along beats plain farming
+          const wanted = B.board().list.some(x => x.got < x.n && ((x.kind === 'tile' && x.tile === t.id) || (x.kind === 'type' && x.type === t.type) || (['deep', 'calm'].includes(x.kind) && t.d >= x.d)));
+          const score = !cl && o.win >= 0.55 ? 100 + t.d : cl && o.win >= 0.8 ? t.d + (wanted ? 50 : 0) : -1;
           if (score > 0 && (!best || score > best.score)) best = { id:t.id, sup, score, o };
         }
         if (!best) break;
@@ -67,11 +70,13 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
       note('lamp ' + S3.lamp);
       for (const k of Object.keys(S3.beacons)) note('beacon ' + k);
       note('storms ' + S3.storm.count + '/' + S3.storm.held);
+      note('stars ' + Math.floor(B.starsAll() / 10) * 10);
+      note('bounties ' + Math.floor(S3.board.done / 5) * 5);
       B.skip(CHECK);
       await new Promise(r => setTimeout(r, 0));
     }
     const S = B.S();
-    return { marks, end:{ cleared:Object.keys(S.cleared).length, lamp:S.lamp, goal:S.goal, heroes:S.heroes.map(h => `${h.cls}${h.lv}:${Math.round(h.strain)}:${h.quirks.length}`).join(' '), res:Object.fromEntries(Object.entries(S.res).map(([k, v]) => [k, Math.round(v)])), b:Object.fromEntries(Object.entries(S.b).map(([k, v]) => [k, v.lv + '/' + v.w])), gear:S.gear, def:S.def, proj:S.proj, chart:Object.keys(S.chart || {}).length, quay:Math.round(S.st.quay || 0), pop:S.pop, storms:S.storm } };
+    return { marks, end:{ cleared:Object.keys(S.cleared).length, lamp:S.lamp, goal:S.goal, heroes:S.heroes.map(h => `${h.cls}${h.lv}:${Math.round(h.strain)}:${h.quirks.length}`).join(' '), res:Object.fromEntries(Object.entries(S.res).map(([k, v]) => [k, Math.round(v)])), b:Object.fromEntries(Object.entries(S.b).map(([k, v]) => [k, v.lv + '/' + v.w])), gear:S.gear, def:S.def, proj:S.proj, chart:Object.keys(S.chart || {}).length, stars:B.starsAll(), bounties:S.board.done, quay:Math.round(S.st.quay || 0), pop:S.pop, storms:S.storm } };
   }, { DAYS, CHECK });
   console.log(JSON.stringify(out, null, 1));
   if (process.argv[4]) { for (const t of ['map', 'party', 'town', 'lamp']) { await p.evaluate(k => { const c = document.querySelector('#sheet [data-close]'); if (c && !document.querySelector('#sheet').hidden) c.click(); document.querySelector(`#nav [data-nav="${k}"]`).click(); document.querySelector('#main').scrollTop = 0; }, t); await p.waitForTimeout(300); await p.screenshot({ path: `/tmp/m-${t}.png` }); }

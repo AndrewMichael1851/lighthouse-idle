@@ -74,6 +74,23 @@ A lasting tree, phase 2 of the progression plan. It's paid for in marks, which c
 
 The chart costs 49 marks in all. A two-week game earns about 70, so later branches can be added. The Map shows the chart under the log, and the Map tab gets a dot when you can afford a new mark.
 
+## Tile mastery
+
+Repeat runs count for something. Every clear of a tile moves it toward five mastery stars: star I at the first clear, then II at 3 clears, III at 6, IV at 10 and V at 15 (`MASTERY` in data.js). Stars are counted from the clear counts already in the save, so old saves have theirs at once.
+
+- **On the tile:** each star gives 8% more loot and 4% less strain there. At five stars, runs there take 20% less time. Stars show as five pips on the chart, and the tile sheet shows the next star as a bar.
+- **Across the chart:** total stars (195 in all) reach nine milestones with lasting bonuses, from 5% more experience at 10 stars to every hero 10% stronger at 195. They use the Keeper's chart effects and add to them. A Tile mastery panel under the chart shows the bar to the next milestone; tapping it lists every milestone and the tiles closest to a new star. Reached milestones also show in the Lasting bonuses sheet.
+- A run that earns a new star says so in its report.
+
+## The bounty board
+
+Short goals for the long middle of the game. The board opens once 3 tiles are charted, with 2 bounties, and posts one more every 3 hours while it holds fewer than 3. Each bounty stays up for 12 hours; one that runs out just comes down, and nothing is lost. A finished one stays until claimed. Numbers live in `BOUNTY` and `BOUNTIES`.
+
+- **Kinds:** clear tiles of a type (cove tiles twice), clear one tile again (which also earns its stars), bring home an amount of something, clear a tile at your deepest danger, clear one a step shallower on Bold orders, or clear one two steps shallower with nobody above 50 strain. Every bounty is built from tiles already charted and in reach, so it can always be done.
+- **Rewards** grow with the danger it asks for: coins (40 × danger^1.6, times the kind's pay), fog essence from danger 4, sometimes a relic from danger 6, and one in five carries a trinket.
+- The run report says which bounties a run moved along, the Next up strip shows a bounty to claim or the next one going up, and the Map tab gets a dot when one is ready.
+- Three log entries follow the Heart of the Fog: three stars on a tile, 5 bounties claimed, and 50 stars.
+
 ## Heroes
 
 Six classes, two lines. Front line takes most hits.
@@ -149,8 +166,11 @@ Measured with `scripts/playtest.cjs`, a bot that checks in every 1 or 2 game hou
 | 30 tiles | about 3 days |
 | Third beacon | about 4.5 days |
 | Every tile | about 2 weeks |
+| 10 mastery stars | about 1 day |
+| 50 mastery stars | about 7 days |
+| Bounties claimed | about 2 a day (33 in two weeks) |
 
-A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, picks perks and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). With build times (Dec 14) the bot finishes about 40 project stages in two weeks, the same pace as before, since one crew working around the clock keeps up with what coins allow. Essence is still the late bottleneck.
+A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, picks perks and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). With build times (Dec 14) the bot finishes about 40 project stages in two weeks, the same pace as before, since one crew working around the clock keeps up with what coins allow. Essence is still the late bottleneck, though bounties ease it: with the board (Dec 15) the bot reaches the clockwork rotator (lamp 5) at about 5.5 days instead of 10, and lamp 6 by day 12. The bot prefers cleared tiles that move a bounty along and claims bounties at each check-in.
 
 ## Offline progress
 
@@ -170,6 +190,7 @@ Ideas that fit the pillars, roughly in order. None are promised.
 
 | Date | Decision |
 |---|---|
+| 2026-12-15 | Tile mastery and a bounty board (Andrew picked these and Deep fog from a fun review; he turned down reworked storm nights). Measured: the keeper's log ran out around hour 100 and the bot cleared only 4 new tiles from day 4.5 to 13, with nothing else to aim at. |
 | 2026-12-15 | The Keeper's chart (phase 2): a 24-node lasting tree paid for in marks from progress, never coins. Plus a strain explainer, after Andrew asked what strain does. |
 | 2026-12-15 | Hero stats and skills (phase 1 of 3; Andrew picked all four: stats and skills, then a global Keeper's chart, then per-hero skill trees replacing perks). Foes got a little tougher to match. |
 | 2026-12-14 | Risk pass (Andrew: "every expedition succeeds", picked curve plus run orders): a per-run tide, stronger early foes with gentler growth, strain per room and 1.5 times strain, softer guardians, bad quirks at strain 80, and Cautious/Steady/Bold orders replacing the turn-back setting. Measured: every reachable tile was 100% before, the next danger 0%. |

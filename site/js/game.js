@@ -51,7 +51,7 @@ function fresh() {
     gear:{ weapon:0, armour:0 }, lamp:0, cleared:{}, beacons:{}, runs:[], runId:1,
     recruits:[], recruitAt:0, def:{ cannons:0, walls:0 },
     storm:{ next:0, count:0, held:0, sim:null, last:null }, damaged:{},
-    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady', chart:{}, fold:{} };
+    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady', chart:{}, fold:{}, board:{ list:[], next:0, done:0, seq:1 } };
 }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -78,7 +78,13 @@ const idle = () => S.pop - workers();
 const projFx = (key, sub) => PROJECTS.reduce((m, p) => { const st = S.proj[p.id] || 0, v = sub ? (p.fx[key] || {})[sub] : p.fx[key]; return m + (st && v ? v * st : 0); }, 0) + (sub ? 0 : chartFx(key));
 // The Keeper's chart: owned nodes in S.chart. Marks are earned from progress and never spent on anything else.
 const CHART_NODES = CHART.branches.flatMap(b => b.nodes.map((n, i) => ({ ...n, branch:b.id, prev:i ? b.nodes[i - 1].id : null })));
-const chartFx = key => CHART_NODES.reduce((m, n) => m + (S.chart[n.id] && n.fx[key] ? n.fx[key] : 0), 0);
+// Lasting bonuses from the Keeper's chart, plus the tile mastery milestones reached (same keys).
+const chartFx = key => CHART_NODES.reduce((m, n) => m + (S.chart[n.id] && n.fx[key] ? n.fx[key] : 0), 0) + mileFx(key);
+// Tile mastery: stars come from how often a tile has been cleared, so old saves have theirs at once.
+const starsOf = id => MASTERY.stars.filter(c => (S.cleared[id] || 0) >= c).length;
+const starsAll = () => TILES.reduce((m, t) => m + starsOf(t.id), 0);
+const mileFx = key => { let n = -1, m = 0; for (const x of MASTERY.milestones) if (x.fx[key]) { if (n < 0) n = starsAll(); if (n >= x.at) m += x.fx[key]; } return m; };
+const nextMile = () => MASTERY.milestones.find(x => starsAll() < x.at);
 const marksEarned = () => clearedCount() * CHART.earn.tile + Object.keys(S.beacons).length * CHART.earn.beacon + S.goal * CHART.earn.log + (S.storm.held || 0) * CHART.earn.storm;
 const marksSpent = () => CHART_NODES.reduce((m, n) => m + (S.chart[n.id] ? n.cost : 0), 0);
 const marks = () => marksEarned() - marksSpent();
@@ -261,11 +267,12 @@ function simRun(tile, ids, sup, order, seed) {
   let flares = SK.flare || 0, powder = SK.powder || 0, holds = SK.hold || 0, calms = SK.calm ? 1 : 0, dredge = SK.dredge || 0;
   const knock = (x, lines) => { if (holds > 0 && who('hold')) { holds--; x.hp = 1; lines.push(['good', `${fn(who('hold'))} held the line. ${fn(x)} stayed on their feet.`]); return false; } x.hp = 0; x.down = true; return true; };
   const wits = Math.max(...hs.map(x => statOf(x.h, 'wits'))) - 5;
-  const loot = {}, events = [], rt = roomTime(d);
-  const lootMult = 1 + 0.35 * (d - 1);
+  const stars = starsOf(tile.id);
+  const loot = {}, events = [], rt = roomTime(d) * (stars >= 5 ? 1 - MASTERY.quick : 1);
+  const lootMult = (1 + 0.35 * (d - 1)) * (1 + stars * MASTERY.loot);
   let oil = sup.oil, rations = sup.ration, bands = sup.bandage, tonics = sup.tonic || 0, used = { oil:0, ration:0, bandage:0, tonic:0 };
   const up = hs.filter(x => !x.down);
-  const addStrain = (x, n) => { x.strain = clamp(x.strain + n * RUN_RISK.strain * O.strain * (1 - chartFx('strain')) * Math.max(0.2, strainMult + qMod(x.h, 'strain', tile.type)), 0, 100); if (x.strain >= 100 && !x.down) { x.down = true; return true; } return false; };
+  const addStrain = (x, n) => { x.strain = clamp(x.strain + n * RUN_RISK.strain * O.strain * (1 - chartFx('strain')) * (1 - stars * MASTERY.strain) * Math.max(0.2, strainMult + qMod(x.h, 'strain', tile.type)), 0, 100); if (x.strain >= 100 && !x.down) { x.down = true; return true; } return false; };
   const roll = (k, n) => { const m = n * O.loot * (['salvage', 'brass'].includes(k) ? 1 + (SK.tinker || 0) : 1) * (k === 'relic' || k === 'essence' ? 1 : lootMult) * (0.7 + r() * 0.6); let v = m >= 1 ? Math.round(m) : (r() < m ? 1 : 0); if (v > 0) loot[k] = (loot[k] || 0) + v; };
   const findMult = 1 + projFx('loot') + hs.reduce((s, x) => s + qMod(x.h, 'loot', tile.type), 0) + (roles.includes('diver') && ['cove', 'wreck'].includes(tile.type) ? 0.25 : 0);
   const kinds = [];
@@ -374,8 +381,12 @@ function rollTrinket(tile, r) {
   const own = Object.keys(TRINKETS).find(k => TRINKETS[k].boss === tile.id);
   if (own && (!cleared(tile.id) || r() < TRINKET_DROP.bossAgain)) return own;
   if (r() >= Math.min(TRINKET_DROP.max, TRINKET_DROP.base + TRINKET_DROP.perD * tile.d + chartFx('trinket'))) return null;
-  const pool = Object.keys(TRINKETS).filter(k => !TRINKETS[k].boss && (TRINKETS[k].rank < 2 || tile.d >= 3));
-  const w = pool.map(k => (TRINKETS[k].rank === 1 ? 7 : 3) * (TRINKETS[k].where && TRINKETS[k].where.includes(tile.type) ? 2 : 1));
+  return pickTrinket(r, tile.d, tile.type);
+}
+// Any trinket but the guardians' own: rare ones from danger 3, and ones suited to the tile type twice as likely.
+function pickTrinket(r, d, type) {
+  const pool = Object.keys(TRINKETS).filter(k => !TRINKETS[k].boss && (TRINKETS[k].rank < 2 || d >= 3));
+  const w = pool.map(k => (TRINKETS[k].rank === 1 ? 7 : 3) * (type && TRINKETS[k].where && TRINKETS[k].where.includes(type) ? 2 : 1));
   let x = r() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < pool.length; i++) if ((x -= w[i]) < 0) return pool[i];
   return pool[pool.length - 1];
@@ -399,7 +410,7 @@ function sendRun(tileId, ids, sup, order = S.order) {
   // unused supplies come home
   const back = {}; for (const k in sup) back[k] = Math.max(0, sup[k] - (o.used[k] || 0));
   for (const id of ids) heroById(id).out = true;
-  S.runs.push({ id:S.runId++, tile:tileId, ids, start:now(), end:now() + o.back, o, back, done:false });
+  S.runs.push({ id:S.runId++, tile:tileId, ids, order:S.order, start:now(), end:now() + o.back, o, back, done:false });
   S.st.runs++;
   toast(`The party set out for ${tile.name}`);
   save();
@@ -417,13 +428,93 @@ function collect(run) {
     if (o.quirks[id] && !h.quirks.includes(o.quirks[id])) h.quirks.push(o.quirks[id]);
   }
   if (o.trinket && TRINKETS[o.trinket]) chestAdd(o.trinket);
+  const starsBefore = starsOf(run.tile);
   if (o.done) S.cleared[run.tile] = (S.cleared[run.tile] || 0) + 1;
+  const star = starsOf(run.tile) > starsBefore && starsBefore > 0 ? starsOf(run.tile) : 0;
+  const adv = bountyProgress(run);
   S.st.collected++; S.st.rooms += o.events.length;
   let beacon = false;
   if (first && tile.boss) { S.beacons[run.tile] = true; beacon = true; }
   if (first && run.tile === STORM.start && !S.storm.next) S.storm.next = now() + STORM.first * 1000;
   S.runs = S.runs.filter(r => !r.done || r === run).slice(-30);
-  return { run, first, beacon, ups };
+  return { run, first, beacon, ups, star, adv };
+}
+
+// ---------- the bounty board ----------
+const bestD = () => Math.max(1, ...Object.keys(S.cleared).filter(id => TM[id]).map(id => TM[id].d));
+const bountyText = b => BOUNTIES[b.kind].text.replace('{n}', fmt(b.n)).replace('{times}', b.n === 1 ? 'once' : b.n === 2 ? 'twice' : `${b.n} times`).replace('{type}', b.type ? TYPES[b.type].name.toLowerCase() : '')
+  .replace('{tile}', b.tile ? TM[b.tile].name.replace(/^The /, 'the ') : '').replace('{res}', b.res ? RES[b.res].name.toLowerCase() : '').replace('{d}', b.d).replace('a tile of danger 1 or more', 'any tile');
+const bountyTip = b => BOUNTIES[b.kind].tip.replace('{type}', b.type ? TYPES[b.type].name.toLowerCase() : '');
+const bountyDone = b => b.got >= b.n;
+const bountyReady = () => S.board.list.some(bountyDone);
+// Post one bounty, built from the tiles already charted and in reach so it can always be done.
+function makeBounty(r, t) {
+  const known = TILES.filter(x => cleared(x.id) && openTile(x)), best = bestD();
+  if (!known.length) return null;
+  const deepest = type => Math.max(...known.filter(y => y.type === type).map(y => y.d));
+  const taken = new Set(S.board.list.map(b => b.kind + ':' + (b.type || b.tile || b.res || b.d)));
+  for (let g = 0; g < 20; g++) {
+    const kind = pick(r, Object.keys(BOUNTIES)), K = BOUNTIES[kind];
+    const runs = K.n[0] + Math.floor(r() * (K.n[1] - K.n[0] + 1));
+    const b = { kind, n:runs };
+    if (kind === 'type') { b.type = pick(r, known).type; b.d = deepest(b.type); }
+    else if (kind === 'tile') { const pool = known.filter(x => starsOf(x.id) < 5).sort((a, c) => c.d - a.d).slice(0, 6); if (!pool.length) continue; const x = pick(r, pool); b.tile = x.id; b.d = x.d; }
+    else if (kind === 'bring') {
+      const x = pick(r, known), T = TYPES[x.type], ks = Object.keys(T.loot).filter(k => k !== 'coins' && k !== 'relic' && T.loot[k] >= 1);
+      if (!ks.length) continue;
+      b.res = pick(r, ks); b.d = deepest(x.type);
+      // about `runs` runs' worth at that depth, rounded to 5
+      b.n = Math.max(5, Math.round(T.loot[b.res] * 0.7 * 5 * (1 + 0.35 * (b.d - 1)) * runs / 5) * 5);
+    } else b.d = Math.max(1, best + (K.d || 0));
+    const key = kind + ':' + (b.type || b.tile || b.res || b.d);
+    if (taken.has(key)) continue;
+    const pay = K.pay * (kind === 'type' || kind === 'tile' || kind === 'bring' ? runs / 2 : 1);
+    b.reward = { coins:Math.max(5, Math.round(BOUNTY.coins * b.d ** BOUNTY.grow * pay / 5) * 5) };
+    if (b.d >= BOUNTY.essenceAt) b.reward.essence = Math.max(1, Math.round(BOUNTY.essence * b.d * pay));
+    if (b.d >= BOUNTY.relicAt && r() < BOUNTY.relic) b.reward.relic = 1;
+    if (r() < BOUNTY.trinket) b.trinket = true;
+    return Object.assign(b, { id:S.board.seq++, got:0, at:t, until:t + BOUNTY.lasts * 1000 });
+  }
+  return null;
+}
+// Post new bounties when due and take down ones that ran out (finished ones stay until claimed).
+function boardTick(t) {
+  const B = S.board;
+  if (clearedCount() < BOUNTY.opens) return;
+  if (!B.next) { const r = rng(t); for (let i = 0; i < BOUNTY.first; i++) { const b = makeBounty(r, t); if (b) B.list.push(b); } B.next = t + BOUNTY.every * 1000; dirty = true; return; }
+  for (let g = 0; B.next <= t && g < 20; g++) {
+    B.list = B.list.filter(b => bountyDone(b) || b.until > B.next);
+    if (B.list.length < BOUNTY.slots) { const b = makeBounty(rng(B.next ^ (B.seq * 2654435761)), B.next); if (b) B.list.push(b); }
+    B.next += BOUNTY.every * 1000; dirty = true;
+  }
+  const n = B.list.length; B.list = B.list.filter(b => bountyDone(b) || b.until > t); if (B.list.length !== n) dirty = true;
+}
+// What a run home did for the board: returns the bounties it moved along.
+function bountyProgress(run) {
+  const o = run.o, tile = TM[run.tile], adv = [];
+  for (const b of S.board.list) {
+    if (bountyDone(b)) continue;
+    const deep = o.done && tile.d >= b.d;
+    const g = b.kind === 'bring' ? o.loot[b.res] || 0
+      : b.kind === 'type' ? +(o.done && tile.type === b.type)
+      : b.kind === 'tile' ? +(o.done && run.tile === b.tile)
+      : b.kind === 'deep' ? +deep
+      : b.kind === 'bold' ? +(deep && run.order === 'bold')
+      : b.kind === 'calm' ? +(deep && Object.values(o.heroes).every(h => h.strain <= 50)) : 0;
+    if (g > 0) { b.got = Math.min(b.n, b.got + g); adv.push({ text:bountyText(b), got:b.got, n:b.n }); }
+  }
+  return adv;
+}
+function claimBounty(id) {
+  const B = S.board, b = B.list.find(x => x.id === id);
+  if (!b || !bountyDone(b)) return;
+  for (const [k, n] of Object.entries(b.reward)) add(k, n);
+  let tr = null;
+  if (b.trinket) { tr = pickTrinket(rng(b.id * 7919 + b.at), b.d, b.type || (b.tile && TM[b.tile].type)); chestAdd(tr); }
+  B.list = B.list.filter(x => x !== b); B.done++;
+  if (!B.next || B.next > now() + BOUNTY.every * 1000) B.next = now() + BOUNTY.every * 1000;
+  toast(`Bounty paid. ${Object.entries(b.reward).map(([k, n]) => `+${fmt(n)} ${RES[k].name.toLowerCase()}`).join(', ')}${tr ? `, and the ${TRINKETS[tr].name.toLowerCase()}` : ''}`);
+  save();
 }
 
 // ---------- storm nights ----------
@@ -485,6 +576,7 @@ const GOAL_DONE = {
   quarry:() => cleared('quarry_ledge'), beacon1:() => !!S.beacons.drowned_chapel, storm1:() => S.storm.held >= 1,
   clear15:() => clearedCount() >= 15, beacon2:() => !!S.beacons.tidal_crypt, lamp5:() => S.lamp >= 4,
   beacon3:() => !!S.beacons.great_rib, heart:() => cleared('fog_heart'),
+  star3:() => TILES.some(t => starsOf(t.id) >= 3), bounty5:() => S.board.done >= 5, stars50:() => starsAll() >= 50,
 };
 const goal = () => GOALS[S.goal];
 const goalDone = () => goal() && GOAL_DONE[goal().id] && GOAL_DONE[goal().id]();
@@ -527,7 +619,7 @@ function tick() {
   if (dt <= 0) return;
   if (dt > 5000) { S.last = n - dt; catchUp(dt); } else step(dt);
   for (const r of S.runs) if (!r.done && n >= r.end && !r.ping) { r.ping = true; dirty = true; toast(`The party is back from ${TM[r.tile].name}`); }
-  finishWorks(n);
+  finishWorks(n); boardTick(n);
   if (S.recruitAt < n) refreshRecruits();
 }
 
@@ -624,6 +716,8 @@ function nextUp() {
   const t = now(), items = [];
   for (const r of S.runs) if (!r.done) items.push(t >= r.end ? { at:0, nav:'map', txt:'Party home', ready:true } : { at:r.end, nav:'map', txt:'Party back' });
   if (goalDone()) items.push({ at:0, nav:'map', txt:'Log entry to claim', ready:true });
+  if (bountyReady()) items.push({ at:0, nav:'map', txt:'Bounty to claim', ready:true });
+  else if (S.board.next && S.board.list.length < BOUNTY.slots) items.push({ at:S.board.next, nav:'map', txt:'New bounty' });
   if (S.storm.sim) items.push({ at:0, nav:'lamp', txt:`Storm, wave ${S.storm.sim.wave}`, bad:true });
   else if (stormOn()) items.push({ at:S.storm.next, nav:'lamp', txt:'Storm', bad:S.storm.next - t < STORM.warn * 1000 });
   if (idle() > 0) items.push({ at:0, nav:'town', txt:`${idle()} idle`, ready:true });
@@ -684,9 +778,40 @@ function chartSheet() {
   }
   return h;
 }
+// Tile mastery: five pips, filled for each star.
+const starPips = n => `<span class="bw-stars" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+const rewardHtml = (c, trinket) => `<span class="cost reward">${Object.entries(c).map(([k, n]) => `<span>${resIc(k)}${fmt(n)}</span>`).join('')}${trinket ? '<span class="bw-chip bw-rank-2">A trinket</span>' : ''}</span>`;
+const pctOf = v => `${Math.round(v * 100)}%`;
+const tileMastery = n => n ? `loot +${pctOf(n * MASTERY.loot)} and strain −${pctOf(n * MASTERY.strain)} there${n >= 5 ? `, and runs take ${pctOf(MASTERY.quick)} less time` : ''}` : '';
+function masteryButton() {
+  const n = starsAll(), nx = nextMile(), prev = [...MASTERY.milestones].reverse().find(x => n >= x.at), from = prev ? prev.at : 0;
+  return `<button class="bw-panel chartbtn" data-mastery><span class="row between"><span class="bw-label">Tile mastery</span><b class="bw-stat">${n} <small>of ${TILES.length * 5} stars</small></b></span>
+    ${nx ? `${bar((n - from) / (nx.at - from) * 100, 'solid', 'Toward the next mastery milestone')}<span class="small dim">At ${nx.at}: ${esc(nx.name)}, ${esc(nx.text.charAt(0).toLowerCase() + nx.text.slice(1))}</span>` : '<span class="small goodc">Every milestone reached.</span>'}</button>`;
+}
+function masterySheet() {
+  const n = starsAll(), M = MASTERY;
+  let h = `<h2 class="bw-title">Tile mastery</h2><p class="small dim">Every clear of a tile counts toward its stars: ${M.stars.map((c, i) => `${ROMAN[i + 1]} at ${c}`).join(', ')} ${M.stars[4] === 1 ? 'clear' : 'clears'}. Each star makes that tile kinder: loot +${pctOf(M.loot)} and strain −${pctOf(M.strain)} there. Five stars also make runs there ${pctOf(M.quick)} quicker. Stars across the chart reach milestones that last for good.</p>
+    <div class="row between"><span class="bw-label">Stars</span><b class="bw-stat">${n} <small>of ${TILES.length * 5}</small></b></div>`;
+  h += heading('Milestones') + '<div class="perk">' + M.milestones.map(x => `<div class="row between perkopt${n >= x.at ? ' on' : ' off'}"><span class="small"><span class="bw-chip${n >= x.at ? ' good' : ''}">${esc(x.name)}</span> ${esc(x.text)}</span><span class="bw-label">${n >= x.at ? 'Reached' : `${x.at} stars`}</span></div>`).join('') + '</div>';
+  const near = TILES.filter(t => cleared(t.id) && starsOf(t.id) < 5).map(t => ({ t, left:M.stars[starsOf(t.id)] - S.cleared[t.id] })).sort((a, b) => a.left - b.left || b.t.d - a.t.d).slice(0, 5);
+  if (near.length) h += heading('Closest to a new star') + `<ul class="qlist">${near.map(({ t, left }) => `<li><button class="bw-btn" data-tile="${t.id}">${esc(t.name)}</button><span class="small dim">${starPips(starsOf(t.id))} ${left} more ${left === 1 ? 'clear' : 'clears'}</span></li>`).join('')}</ul>`;
+  return h;
+}
+function boardPanel() {
+  const B = S.board;
+  if (!B.next) return '';
+  let h = heading(`Bounty board · ${B.list.length} of ${BOUNTY.slots}`) + '<div class="bw-panel board">';
+  h += B.list.length ? B.list.map(b => { const done = bountyDone(b);
+    return `<div class="bounty${done ? ' ready' : ''}"><p class="small">${esc(bountyText(b))}</p><p class="small dim">${esc(bountyTip(b))}</p>
+      <div class="row">${bar(b.got / b.n * 100, done ? 'ok' : 'solid', 'Bounty progress')}<span class="bw-stat"><small>${fmt(b.got)}/${fmt(b.n)}</small></span></div>
+      <div class="row between">${rewardHtml(b.reward, b.trinket)}${done ? `<button class="bw-btn primary" data-bounty="${b.id}">Claim</button>` : `<span class="bw-label">${timer(b.until, 'Comes down in ')}</span>`}</div></div>`; }).join('')
+    : '<p class="small dim">Nothing posted right now.</p>';
+  h += `<p class="small dim">${B.list.length < BOUNTY.slots ? `A new bounty goes up ${timer(B.next, 'in ')}.` : 'The board is full. Claim one to make room.'} A bounty that runs out just comes down.</p></div>`;
+  return h;
+}
 function pMap() {
   const runs = activeRuns();
-  let html = goalPanel() + chartButton();
+  let html = goalPanel() + chartButton() + boardPanel();
   if (stormOn()) {
     const s = S.storm.sim;
     if (s) html += `<div class="bw-panel stormcard"><div class="row between"><h3 class="bw-panel-title">Storm night</h3><span class="bw-tag">Wave ${s.wave} of ${s.waves}</span></div>
@@ -704,9 +829,10 @@ function pMap() {
     const reach = inReach(t), open = openTile(t), cl = cleared(t.id), on = runOn(t.id), lit = S.beacons[t.id];
     if (!reach) { html += `<button class="tile fog" data-tile="${t.id}" aria-label="Unknown, deep in the fog"><span class="q">?</span></button>`; continue; }
     const cls = ['tile', cl ? 'cleared' : open ? 'open' : 'shut', on ? 'busy' : '', t.boss ? 'boss' : '', lit ? 'lit' : ''].join(' ');
-    html += `<button class="${cls}" data-tile="${t.id}" aria-label="${esc(t.name)}${cl ? ', cleared' : ''}">${icon(TYPES[t.type].icon)}<span>${esc(t.name.replace(/^The /, ''))}</span><b class="d">${t.d}</b>${t.boss && !cl ? '<i class="bw-diamond"></i>' : ''}${lit ? '<i class="glow bw-flicker"></i>' : ''}</button>`;
+    const st = cl ? starsOf(t.id) : 0;
+    html += `<button class="${cls}" data-tile="${t.id}" aria-label="${esc(t.name)}${cl ? `, cleared, ${st} mastery ${st === 1 ? 'star' : 'stars'}` : ''}">${icon(TYPES[t.type].icon)}<span>${esc(t.name.replace(/^The /, ''))}</span><b class="d">${t.d}</b>${t.boss && !cl ? '<i class="bw-diamond"></i>' : ''}${lit ? '<i class="glow bw-flicker"></i>' : ''}${cl ? starPips(st) : ''}</button>`;
   }
-  html += `</div><p class="small dim center">The lamp lights ${reachRows()} ${reachRows() === 1 ? 'row' : 'rows'} of the chart. Beacons light the tiles around them.</p>`;
+  html += `</div><p class="small dim center">The lamp lights ${reachRows()} ${reachRows() === 1 ? 'row' : 'rows'} of the chart. Beacons light the tiles around them.</p>` + (clearedCount() ? masteryButton() : '');
   return html;
 }
 const wearing = h => (h.trinkets || []).filter(Boolean);
@@ -849,6 +975,11 @@ function pLamp() {
 function openSheet(s) { U.sheet = s; renderSheet(); }
 // A help sheet remembers the sheet it was opened from and goes back to it on close.
 function closeSheet() { U.sheet = U.sheet && U.sheet.back ? U.sheet.back : null; renderSheet(); dirty = true; }
+function tileStars(t) {
+  const n = starsOf(t.id), c = S.cleared[t.id] || 0, nx = MASTERY.stars[n], prev = MASTERY.stars[n - 1] || 0;
+  return `<div class="row between"><span class="bw-label">Mastery ${starPips(n)}</span><span class="small dim">Cleared ${c} ${c === 1 ? 'time' : 'times'}</span></div>
+    ${nx ? `${bar((c - prev) / (nx - prev) * 100, 'solid', 'Toward the next star')}<p class="small dim">${nx - c} more ${nx - c === 1 ? 'clear' : 'clears'} for star ${ROMAN[n + 1]}. Now: ${tileMastery(n)}.</p>` : `<p class="small goodc">Mastered: ${tileMastery(n)}.</p>`}`;
+}
 function tileSheet(t) {
   const cl = cleared(t.id), open = openTile(t), reach = inReach(t), on = runOn(t.id);
   if (!reach) return `<h2 class="bw-title">Deep fog</h2><p>Nothing can be seen here yet. Raise the lamp or light a beacon nearby to bring it into view.</p>`;
@@ -857,7 +988,7 @@ function tileSheet(t) {
     <p class="small dim">${T.name} · danger ${t.d} · ${t.rooms} rooms · about ${dur(t.rooms * roomTime(t.d))}${t.boss ? ` · guarded by ${esc(t.boss)}` : ''}</p>
     <p class="small">Brings back ${Object.keys(T.loot).map(k => esc(RES[k].name.toLowerCase())).join(', ')}${t.boss ? ', fog essence and relics' : ''}.</p>
     ${t.unlock ? `<p class="small ${cl ? 'dim' : 'goodc'}">${cl ? 'Opened' : 'Clearing it opens'}: ${esc(t.unlock)}.</p>` : ''}
-    ${cl ? `<p class="small dim">Cleared ${S.cleared[t.id]} ${S.cleared[t.id] === 1 ? 'time' : 'times'}. Run it again for its loot.</p>` : ''}`;
+    ${cl ? tileStars(t) : ''}`;
   if (on) h += `<p class="small">A party is out here now. Back ${timer(on.end, 'in ')}.</p>`;
   else if (!open) h += `<p class="small dim">Clear a tile next to it first.</p>`;
   else if (activeRuns().length >= maxParties()) h += `<p class="small dim">All parties are out. Lighting beacons lets more go at once.</p>`;
@@ -979,6 +1110,8 @@ function reportSheet(res) {
   if (o.trinket && TRINKETS[o.trinket]) { const t = TRINKETS[o.trinket]; h += `<div class="bw-panel found"><span class="bw-label">Found a trinket · ${RANKS[t.rank]}</span>${trinketChip(o.trinket)}<p class="small">${quirkText(t)}</p><p class="small dim"><i>${esc(t.text)}</i></p></div>`; }
   for (const u of ups) h += `<p class="small goodc">${esc(u)}</p>`;
   if (first && t.unlock) h += `<p class="small goodc">Opened: ${esc(t.unlock)}.</p>`;
+  if (res.star) h += `<div class="bw-panel found"><span class="bw-label">Mastery star ${ROMAN[res.star]} ${starPips(res.star)}</span><p class="small">${esc(t.name)}: ${tileMastery(res.star)}.</p></div>`;
+  for (const a of res.adv || []) h += `<p class="small ${a.got >= a.n ? 'goodc' : ''}">Bounty: ${esc(a.text)} · ${fmt(a.got)} of ${fmt(a.n)}${a.got >= a.n ? '. Claim it on the Map.' : ''}</p>`;
   return h + '<button class="bw-btn primary wide" data-close>Carry on</button>';
 }
 // Welcome back: a ledger of what happened while you were away, row by row.
@@ -1025,6 +1158,7 @@ function renderSheet() {
   else if (s.k === 'sell') body = sellSheet(s.id);
   else if (s.k === 'buffs') body = buffSheet();
   else if (s.k === 'chart') body = chartSheet();
+  else if (s.k === 'mastery') body = masterySheet();
   else if (s.k === 'help') body = strainHelp();
   const old = el.querySelector('.sheet'), keep = old && el.dataset.k === s.k + ':' + (s.id ?? '') ? old.scrollTop : 0;
   el.dataset.k = s.k + ':' + (s.id ?? '');
@@ -1037,6 +1171,8 @@ function buffSheet() {
   const built = PROJECTS.filter(p => S.proj[p.id]);
   let h = `<h2 class="bw-title">Lasting bonuses</h2><p class="small dim">Finished project stages. They never wear off.</p>`;
   h += built.length ? `<ul class="bw-ledger">${built.map((p, i) => `<li style="--i: ${i}"><span>${esc(p.name)} ${stageName(S.proj[p.id])}</span><b>${esc(projText(p, S.proj[p.id]))}</b></li>`).join('')}</ul>` : '<p class="small">None yet. Start a project in town.</p>';
+  const miles = MASTERY.milestones.filter(x => starsAll() >= x.at);
+  if (miles.length) h += heading('Mastery milestones') + `<ul class="bw-ledger">${miles.map((x, i) => `<li style="--i: ${i}"><span>${esc(x.name)}</span><b>${esc(x.text)}</b></li>`).join('')}</ul>`;
   if (S.works) { const p = PROJECTS.find(x => x.id === S.works.id); if (p) h += `<p class="small">Building now: ${esc(p.name)} ${stageName((S.proj[p.id] || 0) + 1)}, ${timer(S.works.end, 'done in ')}.</p>`; }
   return h + `<button class="bw-btn wide" data-nav="town" data-close>See projects</button>`;
 }
@@ -1070,7 +1206,7 @@ function render() {
   main.innerHTML = p === 'map' ? pMap() : p === 'party' ? pParty() : p === 'town' ? pTown() : pLamp();
   for (const b of document.querySelectorAll('#nav button')) { if (b.dataset.nav === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   const back = S.runs.filter(r => !r.done && now() >= r.end).length, ready = goalDone();
-  $('#nav [data-nav="map"]').classList.toggle('ping', back > 0 || ready || chartReady());
+  $('#nav [data-nav="map"]').classList.toggle('ping', back > 0 || ready || chartReady() || bountyReady());
   const town = BUILDINGS.some(b => unlocked(b) && !S.b[b.id].lv && canPay(buildCost(b.id)));
   $('#nav [data-nav="town"]').classList.toggle('ping', idle() > 0 || town);
   const gift = (Object.keys(S.chest).length > 0 && S.heroes.some(h => !h.out && h.trinkets.includes(null))) || S.heroes.some(h => !h.out && (perkDue(h) || skillDue(h)));
@@ -1132,6 +1268,8 @@ document.addEventListener('click', e => {
   else if (d.proj) { const p = PROJECTS.find(x => x.id === d.proj), c = p && projCost(p); if (p && !S.works && (S.proj[p.id] || 0) < p.stages && canPay(c)) { pay(c); S.works = { id:p.id, start:now(), end:now() + projTime(p) }; toast(`The crew starts on ${p.name} ${stageName((S.proj[p.id] || 0) + 1)}`); save(); } }
   else if ('buffs' in d) { openSheet({ k:'buffs' }); return; }
   else if ('chart' in d) { openSheet({ k:'chart' }); return; }
+  else if ('mastery' in d) { openSheet({ k:'mastery' }); return; }
+  else if (d.bounty) { claimBounty(+d.bounty); flashAt(b); }
   else if (d.fold) { S.fold[d.fold] = !S.fold[d.fold]; save(); }
   else if (d.jump) { S.fold[d.jump] = false; render(); const el = document.getElementById('sec-' + d.jump), bar = main.querySelector('.bw-jump'); if (el) main.scrollTo({ top:el.offsetTop - main.offsetTop - (bar ? bar.offsetHeight : 0) - 8, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
   else if (d.help) { openSheet({ k:'help', id:d.help, back:U.sheet }); return; }
@@ -1233,7 +1371,7 @@ requestAnimationFrame(frame);
 // Debug and test hooks (see CLAUDE.md): read state, roll a run, and move the clock forward.
 window.__bw = { S:() => S, sim:(id, ids, sup) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, 90, Math.random() * 1e9 | 0),
   odds:(id, ids, sup, order) => odds(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, order || S.order), skip:ms => { SKEW += ms; tick(); },
-  send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render, marks, marksEarned, chartOpen, chartNodes:CHART_NODES, maxParties };
+  send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render, marks, marksEarned, chartOpen, chartNodes:CHART_NODES, maxParties, stars:starsOf, starsAll, board:() => S.board, claim:claimBounty, bountyText };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
