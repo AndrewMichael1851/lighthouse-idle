@@ -351,6 +351,32 @@ const TRINKETS = {
 // Chance a cleared run brings one home: base + per danger level, up to max. A guardian's own trinket comes the first time.
 const TRINKET_DROP = { base:0.12, perD:0.02, max:0.35, bossAgain:0.25 };
 
+// Hero skill trees (they replaced perk choices in Dec 2026). Each class has three branches, bought in order.
+// A hero earns a point every TREE.every levels. Ranks 1 to 4 each add the branch's fx (quirk keys);
+// rank 5 teaches the branch's skill, or gives alt if the hero already knows it. A reset costs TREE.reset coins a level.
+const TREE = { every:2, costs:[1, 1, 2, 2, 3], reset:40 };
+const TREES = {
+  harpooner:   [ { id:'brawler',  name:'Brawler',  blurb:'Hits first and hard.',             fx:{ atk:0.06 },                skill:'opener',  alt:{ atk:0.15 } },
+                 { id:'hunter',   name:'Hunter',   blurb:'Reads the shore for spoils.',       fx:{ loot:0.06 },               skill:'haul',    alt:{ loot:0.15 } },
+                 { id:'anchor',   name:'Anchor',   blurb:'Does not move.',                    fx:{ guard:-0.05 },             skill:'anchor',  alt:{ hp:0.15 } } ],
+  lamplighter: [ { id:'lantern',  name:'Lantern',  blurb:'More light for less oil.',          fx:{ oil:-0.04, party:true },   skill:'wick',    alt:{ oil:-0.1, party:true } },
+                 { id:'watch',    name:'Watch',    blurb:'Keeps the party’s nerve.',          fx:{ strain:-0.05 },            skill:'beam',    alt:{ strain:-0.12 } },
+                 { id:'ember',    name:'Ember',    blurb:'Fire as a weapon.',                 fx:{ atk:0.07 },                skill:'flare',   alt:{ atk:0.15 } } ],
+  chaplain:    [ { id:'comfort',  name:'Comfort',  blurb:'A calm the whole party feels.',     fx:{ strain:-0.03, party:true },skill:'vigil',   alt:{ strain:-0.06, party:true } },
+                 { id:'mending',  name:'Mending',  blurb:'Hands that close wounds.',          fx:{ hp:0.06 },                 skill:'mend',    alt:{ hp:0.15 } },
+                 { id:'scholar',  name:'Scholar',  blurb:'Learns from every room.',           fx:{ xp:0.06 },                 skill:'bless',   alt:{ xp:0.15 } } ],
+  gunner:      [ { id:'marksman', name:'Marksman', blurb:'Every shot counts.',                fx:{ atk:0.07 },                skill:'scatter', alt:{ atk:0.15 } },
+                 { id:'sapper',   name:'Sapper',   blurb:'Powder and patience.',              fx:{ hp:0.04, guard:-0.03 },    skill:'powder',  alt:{ hp:0.12 } },
+                 { id:'scrapper', name:'Scrapper', blurb:'Nothing useful is left behind.',    fx:{ loot:0.06 },               skill:'tinker',  alt:{ loot:0.15 } } ],
+  diver:       [ { id:'deep',     name:'Deep',     blurb:'At ease in the black water.',       fx:{ strain:-0.05 },            skill:'breath',  alt:{ strain:-0.12 } },
+                 { id:'treasure', name:'Treasure', blurb:'Comes up with something every time.',fx:{ loot:0.06 },              skill:'pearl',   alt:{ loot:0.15 } },
+                 { id:'current',  name:'Current',  blurb:'Fights with the tide behind them.',  fx:{ atk:0.06 },                skill:'undertow',alt:{ atk:0.15 } } ],
+  warden:      [ { id:'bulwark',  name:'Bulwark',  blurb:'A wall with a pulse.',              fx:{ guard:-0.05 },             skill:'shield',  alt:{ guard:-0.1 } },
+                 { id:'steadfast',name:'Steadfast',blurb:'Stays standing.',                   fx:{ hp:0.07 },                 skill:'hold',    alt:{ hp:0.15 } },
+                 { id:'keeper',   name:'Keeper',   blurb:'Brings everyone home.',             fx:{ strain:-0.03, party:true },skill:'rounds',  alt:{ strain:-0.06, party:true } } ],
+};
+
+// Retired perk choices (replaced by TREES). Kept so the content check and old notes still make sense; nothing reads them.
 // Perk choices: at levels 5, 10 and 20 each hero picks one of two for their class. Same effect keys as quirks.
 // A pick can be changed at home for coins (PERK_RETHINK coins x level). Never rename a class key or reorder a tier.
 const PERK_LEVELS = [5, 10, 20];
