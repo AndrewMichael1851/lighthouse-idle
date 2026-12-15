@@ -87,7 +87,7 @@ const PROJECTS = [
 // Expedition risk. Each run rolls a tide: foes are stronger or weaker by exp(sigma × a normal roll),
 // so the odds fall smoothly with danger instead of jumping from sure to hopeless. strain scales all strain taken.
 // foeHp/foeDmg: a danger 1 foe, times hpGrow/dmgGrow per danger level. walk: strain per room, before darkness.
-const RUN_RISK = { sigma:0.25, strain:1.5, walk:2, rounds:10, bossHp:2.6, bossRounds:14, foeHp:21, hpGrow:1.421, foeDmg:7, dmgGrow:1.309 };
+const RUN_RISK = { sigma:0.25, strain:1.5, walk:2, rounds:10, bossHp:2.6, bossRounds:14, foeHp:25, hpGrow:1.44, foeDmg:8, dmgGrow:1.325 };
 
 // Run orders, picked in the planner for each run. retreat: strain that turns the party back.
 // downs: how many knocked down before they turn back (half: half the party, last: all but one).
@@ -110,6 +110,54 @@ const CLASSES = {
   gunner:     { name:'Tinker-gunner', line:'back',  hp:38, atk:9, portrait:'goggle',  perk:'Hits hardest of all.', blurb:'Built the gun herself. Mostly trusts it.' },
   diver:      { name:'Diver',         line:'front', hp:55, atk:6, portrait:'diver',   perk:'Finds 25% more loot in coves and wrecks.', blurb:'Has been under the black water and came back up.', unlock:'black_water' },
   warden:     { name:'Warden',        line:'front', hp:75, atk:5, portrait:'warden',  perk:'Heroes beside them take 15% less damage.', blurb:'An old wall guard who still walks the rounds.', unlock:'tidal_crypt' },
+};
+
+// Hero stats. Recruits roll each from roll[0] to roll[1], plus their class lean; 5 is average.
+// Every `every` levels the hero's main lean stat (the first in STAT_LEAN) goes up by one, to max.
+// Effects per point above or below 5: brawn attack and health; wits loot, party oil and trap spotting; nerve strain taken.
+const STATS = {
+  brawn: { name:'Brawn', short:'Brn', text:'Attack and health, 4% a point above or below 5.' },
+  wits:  { name:'Wits',  short:'Wit', text:'Loot 3% a point from 5, party oil 1%, and a better eye for traps.' },
+  nerve: { name:'Nerve', short:'Nrv', text:'Strain taken, 4% less a point above 5 and more below.' },
+};
+const STAT_RULES = { roll:[2, 8], max:12, every:5, brawn:0.04, loot:0.03, oil:0.01, trap:0.04, nerve:0.04 };
+// The first four keepers start with set stats, so every new game opens the same way.
+const START_STATS = { 1:{ brawn:7, wits:4, nerve:5 }, 2:{ brawn:4, wits:7, nerve:5 }, 3:{ brawn:4, wits:5, nerve:7 }, 4:{ brawn:6, wits:6, nerve:4 } };
+const STAT_LEAN = { harpooner:{ brawn:2 }, lamplighter:{ wits:2 }, chaplain:{ nerve:2 }, gunner:{ brawn:1, wits:1 }, diver:{ wits:1, nerve:1 }, warden:{ nerve:1, brawn:1 } };
+
+// Hero skills: each hero rolls one of their class's skills when hired and picks a second at level SKILL_SECOND.
+// Quirk keys (atk, guard, oil with party) work as on quirks. Other keys are run triggers the engine reads:
+// pin (foe loses its first blow), opener (free hit, x attack), volley (guardian opener, x attack), powder (one fight a run ends at once),
+// scatter (party attack bonus, first round), flare (dark rooms lit a run), rally (strain off after a won fight), trap (trap spotting),
+// vigil (extra camp strain off), campheal, mend (heal after fights), calm (once a run, strain off at 60+), bless (party experience),
+// find (find rooms), pearl (coins in finds), tinker (salvage and brass), dredge (first trap becomes a find), breath (no dark strain, self),
+// undertow (foe health in coves and wrecks), hold (once a run, no knock-down), shield (back line damage), home (strain off at the end).
+const SKILL_SECOND = 10;
+const SKILLS = {
+  pin:      { cls:'harpooner',   name:'Pin',            text:'Pins the foe as each fight starts: it loses its first blow.', pin:1 },
+  opener:   { cls:'harpooner',   name:'Opening throw',  text:'Opens each fight with a free throw worth one and a half blows.', opener:1.5 },
+  haul:     { cls:'harpooner',   name:'Haul line',      text:'Find rooms give 30% more.', find:0.3 },
+  anchor:   { cls:'harpooner',   name:'Anchor',         text:'Takes 20% less damage.', guard:-0.2 },
+  flare:    { cls:'lamplighter', name:'Flare',          text:'Twice a run, lights a room the party would have walked dark.', flare:2 },
+  wick:     { cls:'lamplighter', name:'Short wick',     text:'The party burns 15% less oil.', oil:-0.15, party:true },
+  warm:     { cls:'lamplighter', name:'Warm light',     text:'After each won fight, everyone sheds 3 strain.', rally:3 },
+  beam:     { cls:'lamplighter', name:'Long beam',      text:'The party spots traps far more often.', trap:0.3 },
+  vigil:    { cls:'chaplain',    name:'Vigil',          text:'Camps take off 10 more strain.', vigil:10 },
+  mend:     { cls:'chaplain',    name:'Mend',           text:'After each fight, heals the most hurt hero by 15%.', mend:0.15 },
+  calm:     { cls:'chaplain',    name:'Calm word',      text:'Once a run, takes 25 strain off a hero who passes 60.', calm:25 },
+  bless:    { cls:'chaplain',    name:'Blessing',       text:'The party gains 15% more experience.', bless:0.15 },
+  volley:   { cls:'gunner',      name:'Volley',         text:'Opens every guardian fight with a shot worth three rounds.', volley:3 },
+  scatter:  { cls:'gunner',      name:'Scattershot',    text:'The whole party hits 20% harder in the first round of each fight.', scatter:0.2 },
+  tinker:   { cls:'gunner',      name:'Tinker’s eye',   text:'Brings home 30% more salvage and brass.', tinker:0.3 },
+  powder:   { cls:'gunner',      name:'Powder keg',     text:'Once a run, ends a hard ordinary fight in one blast.', powder:1 },
+  dredge:   { cls:'diver',       name:'Dredge',         text:'The first trap of each run is a find instead.', dredge:1 },
+  breath:   { cls:'diver',       name:'Deep breath',    text:'Walking in the dark adds no extra strain to the diver.', breath:1 },
+  pearl:    { cls:'diver',       name:'Pearl eye',      text:'Every find also turns up coins.', pearl:1 },
+  undertow: { cls:'diver',       name:'Undertow',       text:'Foes in coves and wrecks have 20% less health.', undertow:0.2 },
+  hold:     { cls:'warden',      name:'Hold the line',  text:'Once a run, a hero who would be knocked down stays standing.', hold:1 },
+  shield:   { cls:'warden',      name:'Shield wall',    text:'The back line takes 20% less damage.', shield:0.2 },
+  rounds:   { cls:'warden',      name:'Night rounds',   text:'Everyone comes home with 10 less strain.', home:10 },
+  watch:    { cls:'warden',      name:'Watch the camp', text:'Camps heal everyone 25% more.', campheal:0.25 },
 };
 
 // What a line means, shown on the planner and hero sheet.

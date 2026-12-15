@@ -34,7 +34,7 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 | `res` | Resource amounts by id |
 | `b` | Per building: `lv`, workers `w`, production progress `acc` |
 | `pop`, `popAcc` | Villagers and time toward the next arrival |
-| `heroes` | `id`, `name`, `cls`, `lv`, `xp`, `hp` (share 0 to 1), `strain`, `quirks`, `trinkets` (2 slots, id or null), `perks` (chosen option 0 or 1 per perk tier, null until chosen), `out`, `bed` |
+| `heroes` | `id`, `name`, `cls`, `lv`, `xp`, `hp` (share 0 to 1), `strain`, `quirks`, `trinkets` (2 slots, id or null), `perks` (chosen option 0 or 1 per perk tier, null until chosen), `stats` (`brawn`, `wits`, `nerve` as rolled; `statOf` adds level growth), `skills` (1 or 2 `SKILLS` ids), `out`, `bed`. Old saves get stats and a skill rolled from the hero id on load |
 | `chest` | Trinkets not being worn: id to count |
 | `keep` | Resource id to the share of its cap to keep (missing means all); the rest sells at the quay |
 | `proj` | Project id to stages built (finished only) |
@@ -65,7 +65,7 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 - `cycles()` (every frame, Town screen only) moves building cycle bars (`data-cyc`) and the next-villager bar (`data-pop`), and floats up gains that `produce()` queued in `POPS`.
 - `rates()` gives the change a minute from town work as the stores stand: a building short of an input runs only as fast as that input comes in. `saving(cost)` uses it to say how far along a cost is and when town work will cover it.
 - `quay()` runs at the end of every `produce()` step: anything over `keepAt(k)` (the cap from `STORE` and the warehouse level, times the keep share) becomes coins at `quayRate()`. `rates()` reports stores passing their gains to the quay in `sold`. `projFx(key)` sums project bonuses; `period`, `atk`, `maxHp`, `gainXp`, `recover`, storm strength, oil use and loot read it.
-- `qOf(h)` returns a hero's quirks, worn trinkets and chosen perks (`PERKS[cls][tier][pick]`) together, so every modifier (`qMod`, `partyMod`, `atk`, `maxHp`, damage taken via `guard`) counts both. `rollTrinket` runs at the end of `simRun` from the run's seed, so the find is fixed when the party sets out; `collect` puts it in `S.chest`.
+- `qOf(h)` returns a hero's quirks, worn trinkets, chosen perks (`PERKS[cls][tier][pick]`), skills and `statFx(h)` (stats as atk, hp, loot and strain) together, so every modifier (`qMod`, `partyMod`, `atk`, `maxHp`, damage taken via `guard`) counts both. `rollTrinket` runs at the end of `simRun` from the run's seed, so the find is fixed when the party sets out; `collect` puts it in `S.chest`.
 - The planner (`planSheet`, `partyPanel`) reads supply text from `RES[k].use` and line text from `LINES` in data.js.
 - `nextUp()` builds the Next up strip (`#next`): the three soonest of parties back, a log entry to claim, the storm, idle villagers or the next villager, and new recruits.
 
@@ -77,7 +77,7 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 
 ## Expeditions
 
-`simRun(tile, heroIds, supplies, order, seed)` plays the whole run with a seeded random generator and returns the room log with times, loot, used supplies, new quirks, and each hero's end strain, health and experience. `sendRun` stores that on the run; the Map shows the log entries whose time has passed; `collect` applies it when the player welcomes the party home. `odds()` runs `simRun` 60 times with fixed seeds for the planner, once per order. The first rolls of each run pick its tide (see `RUN_RISK`).
+`simRun(tile, heroIds, supplies, order, seed)` (skills: `SK` totals the party's trigger keys at the start; see the comment above `SKILLS` in data.js) plays the whole run with a seeded random generator and returns the room log with times, loot, used supplies, new quirks, and each hero's end strain, health and experience. `sendRun` stores that on the run; the Map shows the log entries whose time has passed; `collect` applies it when the player welcomes the party home. `odds()` runs `simRun` 60 times with fixed seeds for the planner, once per order. The first rolls of each run pick its tide (see `RUN_RISK`).
 
 ## The chart
 

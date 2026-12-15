@@ -81,6 +81,8 @@ Six classes, two lines. Front line takes most hits.
 - **Gear** is shared by every hero: weapon and armour tiers made at the Workshop (8 tiers each, each workshop level allows one more).
 - **Perk choices** at levels 5, 10 and 20: each class has two options per tier (Harpooner level 5: Braced stance, −12% damage taken, or Long reach, +12% attack). A hero picks once the level is reached; a pick can be switched at home for 40 coins times the hero's level, which also gives late coins somewhere to go.
 - **Trinkets** give each hero a build of their own. Every hero has 2 slots. Trinkets come home from cleared runs (12% plus 2% per danger level, at most 35%), and each guardian always gives up its own storied trinket the first time it falls (25% on later clears). Common ones are small, rare ones (danger 3 and up) are bigger and most carry a catch (Brass knuckles: +25% attack, −8% health). They use the same effects as quirks, plus damage taken. Swap them freely at home; spares sell to the trader. Nothing is ever lost: letting a hero go returns their trinkets to the chest.
+- **Stats** make two heroes of one class differ. Each hero rolls Brawn, Wits and Nerve from 2 to 8 when hired, plus a class lean (Harpooner +2 Brawn, Lamplighter +2 Wits, Chaplain +2 Nerve, the others +1 to two). 5 is average. Every point away from 5 is worth: Brawn ±4% attack and health; Wits ±3% loot, ±1% party oil and a better eye for traps (the party's best Wits counts); Nerve ∓4% strain taken. The main lean stat rises by 1 every 5 levels, up to 12. The first four keepers start with set stats. Numbers live in `STATS`, `STAT_RULES` and `STAT_LEAN`.
+- **Skills:** each class has 4 (`SKILLS` in data.js). A hero rolls one when hired and picks a second from the rest at level 10. Skills fire on runs and some say so in the log: Pin (the foe loses its first blow), Flare (lights dark rooms), Calm word, Volley, Powder keg, Hold the line and more. Some help the whole party, so mixing heroes with different skills matters.
 - **Roster** holds 4 plus 2 per tavern level. The tavern offers 2 or more recruits every 3 hours.
 - **Quirks** (up to 4 each) come from runs: a hero who ends a run badly strained may pick up a bad one, a hero on a clean clear may pick up a good one. Many apply only to some tile types (Fears deep water, At home in caves), which makes party choice matter.
 
@@ -97,7 +99,7 @@ A 0 to 100 meter per hero. Every room walked, fights, traps and darkness raise i
 A run is rolled in full when the party sets out (seeded), so it plays the same whether you watch or not, and the room log is revealed as time passes.
 
 - **Rooms:** the first is usually a fight; the last is a fight, or the guardian on a beacon tile. In between: fights (48%), traps (15%), finds (20%) and camps (17%).
-- **Fights:** the party's attack against the foe's health, round by round. Foe health is 21 × 1.421^(danger − 1); damage 7 × 1.309^(danger − 1) (`RUN_RISK` in data.js). Guardians have 2.6 times the health and 14 rounds instead of 10. Longer fights mean more strain.
+- **Fights:** the party's attack against the foe's health, round by round. Foe health is 25 × 1.44^(danger − 1); damage 8 × 1.325^(danger − 1) (`RUN_RISK` in data.js). Guardians have 2.6 times the health and 14 rounds instead of 10. Longer fights mean more strain.
 - **The tide:** each run rolls how strong its foes are, around 1 (spread 0.25 in log terms, a quiet tide to a hungry one). That turns each danger step into a slope instead of a wall: a party at the right level clears about 75 to 90%, one level of danger higher about 40 to 60%, two higher rarely. The log says when the tide was quiet or hungry.
 - **Orders:** picked in the planner for each run, remembered for the next. Cautious turns back at the first knock-down or at strain 55 and takes 20% less strain. Steady turns back when half the party is down or anyone reaches 85. Bold presses on until one hero stands, brings 30% more loot and 25% more experience, takes 25% more strain, and a broken Bold party leaves half its haul behind. The planner shows the odds for all three.
 - **Light:** each room burns 1 oil (0.7 with a lamplighter). Out of oil the party fights in the dark: 20% less attack, 60% more strain.
@@ -131,11 +133,11 @@ Measured with `scripts/playtest.cjs`, a bot that checks in every 1 or 2 game hou
 | Checking in every 2 hours | Reached |
 |---|---|
 | First beacon | about 16 to 26 hours |
-| 20 tiles | about 40 hours |
-| Second beacon | about 2.5 days |
+| 20 tiles | about 2 days |
+| Second beacon | about 2 days |
 | 30 tiles | about 3 days |
-| Third beacon | about 6 days |
-| Deepest 4 tiles | past two weeks |
+| Third beacon | about 4.5 days |
+| Every tile | about 2 weeks |
 
 A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, picks perks and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). With build times (Dec 14) the bot finishes about 40 project stages in two weeks, the same pace as before, since one crew working around the clock keeps up with what coins allow. Essence is still the late bottleneck.
 
@@ -157,6 +159,7 @@ Ideas that fit the pillars, roughly in order. None are promised.
 
 | Date | Decision |
 |---|---|
+| 2026-12-15 | Hero stats and skills (phase 1 of 3; Andrew picked all four: stats and skills, then a global Keeper's chart, then per-hero skill trees replacing perks). Foes got a little tougher to match. |
 | 2026-12-14 | Risk pass (Andrew: "every expedition succeeds", picked curve plus run orders): a per-run tide, stronger early foes with gentler growth, strain per room and 1.5 times strain, softer guardians, bad quirks at strain 80, and Cautious/Steady/Bold orders replacing the turn-back setting. Measured: every reachable tile was 100% before, the next danger 0%. |
 | 2026-12-14 | Project stages take build time with one works crew, and finished projects show as lasting-bonus chips in the Next up strip (Andrew asked for weight and visible buffs). |
 | 2026-12-14 | Economy pass (Andrew picked all four): store caps with a warehouse, the quay buys overflow at 35%, keep settings, town projects with a coin-only Keepers' fund, town work 20% slower, deeper tiles burn more oil. |
