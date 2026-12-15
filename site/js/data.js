@@ -98,6 +98,49 @@ const ORDERS = {
   bold:     { name:'Bold',     text:'Press on until only one is standing. 30% more loot and 25% more experience, but strain taken is 25% higher and a broken party leaves half its haul in the fog.', retreat:101, downs:'last', strain:1.25, loot:1.3, xp:1.25, drop:0.5 },
 };
 
+// The Keeper's chart: a lasting tree paid for in marks, which come only from progress (never coins).
+// earn: marks per tile charted, beacon lit (on top of its tile), keeper's log entry claimed and storm held.
+// Each branch is bought in order. fx keys: oil, strain, xp, power, loot, quay, storm (shares, add to projects where both exist),
+// parties, roster, pop (counts), work (all town work faster), cap (store size), works (project build speed),
+// wall (sea wall), lamp (lamp on storm nights), watch (heroes on the walls), trinket (drop chance), recruit (cheaper hires), essence.
+const CHART = {
+  earn:{ tile:1, beacon:2, log:1, storm:1 },
+  branches:[
+    { id:'roads', name:'Expeditions', blurb:'Farther, longer, more parties.', nodes:[
+      { id:'waxed',    name:'Waxed charts',      cost:1, fx:{ oil:0.05 },     text:'Parties burn 5% less oil.' },
+      { id:'boots',    name:'Seasoned boots',    cost:1, fx:{ strain:0.05 },  text:'Heroes take 5% less strain.' },
+      { id:'boat2',    name:'A second boat',     cost:3, fx:{ parties:1 },    text:'One more party can be out at once.' },
+      { id:'routes',   name:'Old routes',        cost:2, fx:{ xp:0.1 },       text:'10% more experience.' },
+      { id:'steel',    name:'Harder steel',      cost:3, fx:{ power:0.05 },   text:'Every hero 5% stronger.' },
+      { id:'boat3',    name:'A third boat',      cost:5, fx:{ parties:1 },    text:'One more party can be out at once.' },
+    ] },
+    { id:'town', name:'Town', blurb:'Steadier work and deeper stores.', nodes:[
+      { id:'hands',    name:'Busy hands',        cost:1, fx:{ work:0.05 },    text:'All town work 5% faster.' },
+      { id:'cellars',  name:'Deep cellars',      cost:1, fx:{ cap:0.2 },      text:'Every store holds 20% more.' },
+      { id:'fair',     name:'A fair trader',     cost:2, fx:{ quay:0.05 },    text:'The quay pays 5% more.' },
+      { id:'hands2',   name:'Many hands',        cost:2, fx:{ work:0.05 },    text:'All town work another 5% faster.' },
+      { id:'lofts',    name:'Lofts',             cost:2, fx:{ pop:2 },        text:'Room for 2 more villagers.' },
+      { id:'guild',    name:'Builders’ guild',   cost:3, fx:{ works:0.25 },   text:'Projects build 25% faster.' },
+    ] },
+    { id:'storms', name:'Storms', blurb:'Walls, light and the watch.', nodes:[
+      { id:'shutters', name:'Storm shutters',    cost:1, fx:{ wall:0.15 },    text:'The sea wall holds 15% more.' },
+      { id:'lens',     name:'Ground lens',       cost:1, fx:{ lamp:0.15 },    text:'The lamp burns 15% hotter on storm nights.' },
+      { id:'lore',     name:'Storm lore',        cost:2, fx:{ storm:0.05 },   text:'Storms 5% weaker.' },
+      { id:'buttress', name:'Buttresses',        cost:2, fx:{ wall:0.25 },    text:'The sea wall holds another 25% more.' },
+      { id:'drills',   name:'Watch drills',      cost:2, fx:{ watch:0.25 },   text:'Heroes on the walls hit 25% harder.' },
+      { id:'calm_sea', name:'Oil on the water',  cost:3, fx:{ storm:0.08 },   text:'Storms another 8% weaker.' },
+    ] },
+    { id:'fortune', name:'Fortune', blurb:'More from every run.', nodes:[
+      { id:'keen',     name:'Keen eyes',         cost:1, fx:{ loot:0.05 },    text:'5% more loot.' },
+      { id:'lucky',    name:'Lucky finds',       cost:1, fx:{ trinket:0.03 }, text:'Trinkets turn up 3% more often.' },
+      { id:'word',     name:'Word at the tavern',cost:2, fx:{ recruit:0.15 }, text:'Recruits cost 15% less.' },
+      { id:'keen2',    name:'Sharp eyes',        cost:2, fx:{ loot:0.08 },    text:'Another 8% more loot.' },
+      { id:'bunks',    name:'Extra bunks',       cost:3, fx:{ roster:2 },     text:'Room for 2 more heroes.' },
+      { id:'fog_nose', name:'A nose for fog',    cost:3, fx:{ essence:0.2 },  text:'20% more fog essence.' },
+    ] },
+  ],
+};
+
 // Build time for one project stage: t minutes for stage 1, times grow for each stage after.
 // One works crew builds one stage at a time. A project can set its own build.
 const PROJECT_BUILD = { t:20, grow:1.75 };

@@ -51,7 +51,7 @@ function fresh() {
     gear:{ weapon:0, armour:0 }, lamp:0, cleared:{}, beacons:{}, runs:[], runId:1,
     recruits:[], recruitAt:0, def:{ cannons:0, walls:0 },
     storm:{ next:0, count:0, held:0, sim:null, last:null }, damaged:{},
-    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady' };
+    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady', chart:{} };
 }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -72,13 +72,21 @@ const heroById = id => S.heroes.find(h => h.id === id);
 const unlocked = b => !b.unlock || cleared(b.unlock);
 const slots = id => (BM[id].slots || 0) * S.b[id].lv;
 const workers = () => BUILDINGS.reduce((s, b) => s + S.b[b.id].w, 0);
-const popCap = () => 3 + S.b.cottages.lv * BM.cottages.houses;
+const popCap = () => 3 + S.b.cottages.lv * BM.cottages.houses + chartFx('pop');
 const idle = () => S.pop - workers();
 // Town projects: total bonus of one effect key across built stages.
-const projFx = (key, sub) => PROJECTS.reduce((m, p) => { const st = S.proj[p.id] || 0, v = sub ? (p.fx[key] || {})[sub] : p.fx[key]; return m + (st && v ? v * st : 0); }, 0);
+const projFx = (key, sub) => PROJECTS.reduce((m, p) => { const st = S.proj[p.id] || 0, v = sub ? (p.fx[key] || {})[sub] : p.fx[key]; return m + (st && v ? v * st : 0); }, 0) + (sub ? 0 : chartFx(key));
+// The Keeper's chart: owned nodes in S.chart. Marks are earned from progress and never spent on anything else.
+const CHART_NODES = CHART.branches.flatMap(b => b.nodes.map((n, i) => ({ ...n, branch:b.id, prev:i ? b.nodes[i - 1].id : null })));
+const chartFx = key => CHART_NODES.reduce((m, n) => m + (S.chart[n.id] && n.fx[key] ? n.fx[key] : 0), 0);
+const marksEarned = () => clearedCount() * CHART.earn.tile + Object.keys(S.beacons).length * CHART.earn.beacon + S.goal * CHART.earn.log + (S.storm.held || 0) * CHART.earn.storm;
+const marksSpent = () => CHART_NODES.reduce((m, n) => m + (S.chart[n.id] ? n.cost : 0), 0);
+const marks = () => marksEarned() - marksSpent();
+const chartOpen = n => !S.chart[n.id] && (!n.prev || S.chart[n.prev]);
+const chartReady = () => CHART_NODES.some(n => chartOpen(n) && n.cost <= marks());
 const projCost = p => scaleCost(p.cost, p.mult, (S.proj[p.id] || 0) + 1);
 // Build time of a project's next stage. S.works is the one stage being built: { id, start, end }.
-const projTime = p => { const b = p.build || PROJECT_BUILD; return b.t * 60e3 * b.grow ** (S.proj[p.id] || 0); };
+const projTime = p => { const b = p.build || PROJECT_BUILD; return b.t * 60e3 * b.grow ** (S.proj[p.id] || 0) / (1 + chartFx('works')); };
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const stageName = n => ROMAN[n] || String(n);
 function finishWorks(t) {
@@ -87,9 +95,9 @@ function finishWorks(t) {
   S.proj[p.id] = Math.min(p.stages, (S.proj[p.id] || 0) + 1); dirty = true;
   if (!OFF) { toast(`${p.name} ${stageName(S.proj[p.id])} is finished`); flashAt(); }
 }
-const period = id => BM[id].make.t * 1000 * 0.92 ** (S.b[id].lv - 1) * (S.damaged[id] > now() ? 2 : 1) / (1 + projFx('make', id));
+const period = id => BM[id].make.t * 1000 * 0.92 ** (S.b[id].lv - 1) * (S.damaged[id] > now() ? 2 : 1) / (1 + projFx('make', id) + chartFx('work'));
 // Store caps (warehouse) and the quay: what's over the cap, or over what you keep, sells at the quay rate.
-const cap = k => STORE.cap[k] ? Math.floor(STORE.cap[k] * STORE.grow ** (S.b.warehouse.lv - 1)) : Infinity;
+const cap = k => STORE.cap[k] ? Math.floor(STORE.cap[k] * STORE.grow ** (S.b.warehouse.lv - 1) * (1 + chartFx('cap'))) : Infinity;
 const keepAt = k => Math.floor(cap(k) * (S.keep[k] ?? 1));
 const quayRate = () => STORE.quay + projFx('quay');
 const QUAYED = {}; // coins from the quay since the last float-up, by resource
@@ -212,8 +220,8 @@ function newRecruit(r) {
   const cls = pick(r, pool);
   return { name, cls, lv:Math.max(1, Math.round(avg) - 2), quirks:q, stats:rollStats(cls, r), skills:[rollSkill(cls, r)] };
 }
-const rosterCap = () => 4 + 2 * S.b.tavern.lv;
-const recruitCost = () => Math.round(80 * 1.45 ** Math.max(0, S.heroes.length - 4));
+const rosterCap = () => 4 + 2 * S.b.tavern.lv + chartFx('roster');
+const recruitCost = () => Math.round(80 * 1.45 ** Math.max(0, S.heroes.length - 4) * (1 - chartFx('recruit')));
 function refreshRecruits(force) {
   if (!force && S.recruitAt > now()) return;
   const r = rng(now() & 0xffffffff), n = 2 + Math.floor(S.b.tavern.lv / 3);
@@ -231,7 +239,7 @@ function openTile(t) {
   if (t.y === 0) return true;
   return [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => { const n = TAT[(t.x + dx) + ',' + (t.y + dy)]; return n && cleared(n.id) || (t.x + dx === LIGHTHOUSE.x && t.y + dy === LIGHTHOUSE.y); });
 }
-const maxParties = () => 1 + Object.keys(S.beacons).length;
+const maxParties = () => 1 + Object.keys(S.beacons).length + chartFx('parties');
 const activeRuns = () => S.runs.filter(r => !r.done);
 const runOn = id => S.runs.find(r => r.tile === id && !r.done);
 
@@ -257,7 +265,7 @@ function simRun(tile, ids, sup, order, seed) {
   const lootMult = 1 + 0.35 * (d - 1);
   let oil = sup.oil, rations = sup.ration, bands = sup.bandage, tonics = sup.tonic || 0, used = { oil:0, ration:0, bandage:0, tonic:0 };
   const up = hs.filter(x => !x.down);
-  const addStrain = (x, n) => { x.strain = clamp(x.strain + n * RUN_RISK.strain * O.strain * Math.max(0.2, strainMult + qMod(x.h, 'strain', tile.type)), 0, 100); if (x.strain >= 100 && !x.down) { x.down = true; return true; } return false; };
+  const addStrain = (x, n) => { x.strain = clamp(x.strain + n * RUN_RISK.strain * O.strain * (1 - chartFx('strain')) * Math.max(0.2, strainMult + qMod(x.h, 'strain', tile.type)), 0, 100); if (x.strain >= 100 && !x.down) { x.down = true; return true; } return false; };
   const roll = (k, n) => { const m = n * O.loot * (['salvage', 'brass'].includes(k) ? 1 + (SK.tinker || 0) : 1) * (k === 'relic' || k === 'essence' ? 1 : lootMult) * (0.7 + r() * 0.6); let v = m >= 1 ? Math.round(m) : (r() < m ? 1 : 0); if (v > 0) loot[k] = (loot[k] || 0) + v; };
   const findMult = 1 + projFx('loot') + hs.reduce((s, x) => s + qMod(x.h, 'loot', tile.type), 0) + (roles.includes('diver') && ['cove', 'wreck'].includes(tile.type) ? 0.25 : 0);
   const kinds = [];
@@ -299,8 +307,8 @@ function simRun(tile, ids, sup, order, seed) {
       for (const x of hs) if (!x.down || x.hp > 0) if (addStrain(x, (4 + 3 * Math.min(rounds, 8) ** 0.8) * dm(x) * (k === 'boss' ? 1.6 : 1))) lines.push(['bad', `${x.h.name.split(' ')[0]} is shaken and stops fighting.`]);
       if (ehp <= 0) {
         roll('coins', (k === 'boss' ? 25 : 5) * (1 + d * 0.2)); for (const [lk, n] of Object.entries(T.loot)) if (lk === 'coins') roll(lk, n);
-        if (d >= 5) roll('essence', 0.05 * (d - 3));
-        if (k === 'boss') { roll('essence', 2 + d * 0.6); roll('relic', 0.6); }
+        if (d >= 5) roll('essence', 0.05 * (d - 3) * (1 + chartFx('essence')));
+        if (k === 'boss') { roll('essence', (2 + d * 0.6) * (1 + chartFx('essence'))); roll('relic', 0.6); }
         lines.unshift([k === 'boss' ? 'good' : '', k === 'boss' ? `The party brought down ${name}.` : rounds ? `Fought off ${name} in ${rounds} ${rounds === 1 ? 'blow' : 'blows'}.` : `Felled ${name} before it could strike.`]);
         if (SK.rally) for (const x of hs) if (!x.down) x.strain = Math.max(0, x.strain - SK.rally);
       } else { lines.unshift(['bad', `Could not break ${name}.`]); ok = false; }
@@ -365,7 +373,7 @@ function simRun(tile, ids, sup, order, seed) {
 function rollTrinket(tile, r) {
   const own = Object.keys(TRINKETS).find(k => TRINKETS[k].boss === tile.id);
   if (own && (!cleared(tile.id) || r() < TRINKET_DROP.bossAgain)) return own;
-  if (r() >= Math.min(TRINKET_DROP.max, TRINKET_DROP.base + TRINKET_DROP.perD * tile.d)) return null;
+  if (r() >= Math.min(TRINKET_DROP.max, TRINKET_DROP.base + TRINKET_DROP.perD * tile.d + chartFx('trinket'))) return null;
   const pool = Object.keys(TRINKETS).filter(k => !TRINKETS[k].boss && (TRINKETS[k].rank < 2 || tile.d >= 3));
   const w = pool.map(k => (TRINKETS[k].rank === 1 ? 7 : 3) * (TRINKETS[k].where && TRINKETS[k].where.includes(tile.type) ? 2 : 1));
   let x = r() * w.reduce((a, b) => a + b, 0);
@@ -420,12 +428,12 @@ function collect(run) {
 
 // ---------- storm nights ----------
 const stormOn = () => S.storm.next > 0;
-const wallMax = () => 200 + DEFENSES.walls.per * S.def.walls * 1.2 ** Math.max(0, S.def.walls - 1);
+const wallMax = () => (200 + DEFENSES.walls.per * S.def.walls * 1.2 ** Math.max(0, S.def.walls - 1)) * (1 + chartFx('wall'));
 const watchers = () => S.heroes.filter(h => ready(h));
 function towerDps() {
   const can = DEFENSES.cannons.per * S.def.cannons * 1.25 ** Math.max(0, S.def.cannons - 1);
-  const lamp = 4 * (S.lamp + 1) * 1.3 ** S.lamp;
-  const hs = watchers().reduce((s, h) => s + atk(h) * 0.6, 0);
+  const lamp = 4 * (S.lamp + 1) * 1.3 ** S.lamp * (1 + chartFx('lamp'));
+  const hs = watchers().reduce((s, h) => s + atk(h) * 0.6, 0) * (1 + chartFx('watch'));
   return { can, lamp, hs, all:can + lamp + hs };
 }
 function stormStart() {
@@ -649,9 +657,36 @@ function runPanel(r) {
     <ul class="bw-log">${last.length ? last.map(e => e.lines.slice(0, 1).map(([c, l]) => `<li><span class="bw-label">Room ${e.room}</span><span class="${c}">${esc(l)}</span></li>`).join('')).join('') : '<li><span class="bw-label">Start</span><span>The fog closed behind them.</span></li>'}</ul>
     ${back ? `<button class="bw-btn primary wide" data-collect="${r.id}">Welcome them home</button>` : `<div class="bw-meta"><span>${hs.map(h => esc(h.name.split(' ')[0])).join(', ')}</span><span data-way="${r.start}:${total}">${Math.round(el / total * 100)}% of the way</span></div>`}</div>`;
 }
+// The Keeper's chart: a button on the Map, and a sheet with the four branches.
+// Strain explained, built from the live numbers so it stays true when they change.
+function strainHelp() {
+  const b = beds(), o = ORDERS;
+  return `<h2 class="bw-title">Strain</h2><p class="small">How worn down a hero is, from 0 to 100.</p>
+    ${heading('What raises it')}<ul class="qlist small"><li>Every room walked, and more in the dark when the oil runs out.</li><li>Fights, more for long ones and guardians. Traps, and being knocked down.</li><li>Low Nerve and some quirks raise it faster. A chaplain in the party, high Nerve and some skills slow it.</li></ul>
+    ${heading('What it does')}<ul class="qlist small"><li>On a run, the party turns back when anyone reaches its orders’ line: ${o.cautious.retreat} on Cautious, ${o.steady.retreat} on Steady. Bold never turns back for strain.</li><li>At 100 a hero stops fighting.</li><li>Ending a run at 80 or more may bring home a bad quirk.</li><li>At home: 50 and up is Uneasy, 75 and up is Shaken. Shaken heroes can’t go out or stand the walls on storm nights.</li><li>Heroes who set out strained turn back sooner, so the odds drop.</li></ul>
+    ${heading('What lowers it')}<ul class="qlist small"><li>Rest at home: 10 an hour. Beds are faster: tavern and infirmary 3 times, chapel 5 times. You have ${b.length} ${b.length === 1 ? 'bed' : 'beds'}; the most strained heroes get them.</li><li>On a run: camps with rations −15, finds −3, calming tonics −30 at 70 or more.</li><li>The bathhouse project and the Keeper’s chart make it lighter.</li></ul>
+    <button class="bw-btn wide" data-close>Got it</button>`;
+}
+function chartButton() {
+  const m = marks(), ready = chartReady();
+  return `<button class="bw-panel chartbtn${ready ? ' due' : ''}" data-chart><span class="row between"><span class="bw-label">The Keeper’s chart</span><b class="bw-stat">${m} <small>${m === 1 ? 'mark' : 'marks'}</small></b></span><span class="small ${ready ? 'goodc' : 'dim'}">${ready ? 'You can mark something new on the chart.' : 'Lasting bonuses, paid for in marks from charting, beacons, the log and storms.'}</span></button>`;
+}
+function chartSheet() {
+  const m = marks(), e = CHART.earn;
+  let h = `<h2 class="bw-title">The Keeper’s chart</h2><p class="small dim">Marks come only from progress: ${e.tile} for each tile charted, ${e.beacon} more for each beacon, ${e.log} for each log entry and ${e.storm} for each storm held. What you mark here lasts for good. Each line is marked in order.</p>
+    <div class="row between"><span class="bw-label">Marks to spend</span><b class="bw-stat">${m} <small>of ${marksEarned()} earned</small></b></div>`;
+  for (const b of CHART.branches) {
+    const got = b.nodes.filter(n => S.chart[n.id]).length;
+    h += heading(`${b.name} · ${got} of ${b.nodes.length}`) + `<p class="small dim">${esc(b.blurb)}</p><div class="perk">`;
+    h += b.nodes.map(n0 => { const n = CHART_NODES.find(x => x.id === n0.id), own = !!S.chart[n.id], open = chartOpen(n);
+      const btn = own ? '<span class="bw-tag ok">Marked</span>' : open ? `<button class="bw-btn${n.cost <= m ? ' primary' : ''}" data-node="${n.id}" ${n.cost <= m ? '' : 'disabled'}>${n.cost} ${n.cost === 1 ? 'mark' : 'marks'}</button>` : `<span class="bw-label">${n.cost}</span>`;
+      return `<div class="row between perkopt${own ? ' on' : !open ? ' off' : ''}"><span class="small"><span class="bw-chip${own ? ' good' : ''}">${esc(n.name)}</span> ${esc(n.text)}</span>${btn}</div>`; }).join('') + '</div>';
+  }
+  return h;
+}
 function pMap() {
   const runs = activeRuns();
-  let html = goalPanel();
+  let html = goalPanel() + chartButton();
   if (stormOn()) {
     const s = S.storm.sim;
     if (s) html += `<div class="bw-panel stormcard"><div class="row between"><h3 class="bw-panel-title">Storm night</h3><span class="bw-tag">Wave ${s.wave} of ${s.waves}</span></div>
@@ -801,7 +836,8 @@ function pLamp() {
 
 // ---------- sheets ----------
 function openSheet(s) { U.sheet = s; renderSheet(); }
-function closeSheet() { U.sheet = null; renderSheet(); dirty = true; }
+// A help sheet remembers the sheet it was opened from and goes back to it on close.
+function closeSheet() { U.sheet = U.sheet && U.sheet.back ? U.sheet.back : null; renderSheet(); dirty = true; }
 function tileSheet(t) {
   const cl = cleared(t.id), open = openTile(t), reach = inReach(t), on = runOn(t.id);
   if (!reach) return `<h2 class="bw-title">Deep fog</h2><p>Nothing can be seen here yet. Raise the lamp or light a beacon nearby to bring it into view.</p>`;
@@ -824,7 +860,7 @@ function planSheet(s) {
   const need = Math.ceil(t.rooms * Math.max(0.2, (sel.some(h => h.cls === 'lamplighter') ? 0.7 : 1) + partyMod(sel, 'oil', t.type) - projFx('oil')) * (1 + OIL_DEPTH * (t.d - 1)));
   const T = TYPES[t.type];
   let h = `<h2 class="bw-title">${esc(t.name)}</h2><p class="small dim">${T.name} · danger ${t.d} · ${t.rooms} rooms · brings back ${Object.keys(T.loot).map(k => esc(RES[k].name.toLowerCase())).join(', ')}${t.boss ? ', fog essence and relics' : ''}.</p>`;
-  h += heading('Who goes') + `<p class="small dim">Pick up to 4. Tap again to leave someone home.</p>`;
+  h += heading('Who goes') + `<p class="small dim">Pick up to 4. Tap again to leave someone home. Rested heroes go farther. <button class="help" data-help="strain">What is strain?</button></p>`;
   h += `<div class="picks">${avail.map(x => `<button class="pickh${s.sel.includes(x.id) ? ' on' : ''}" data-pick="${x.id}" aria-pressed="${s.sel.includes(x.id)}">${portrait(x)}<span>${esc(x.name.split(' ')[0])}</span><small class="dim">${esc(CLASSES[x.cls].name)} ${x.lv}</small><small class="bw-label">${CLASSES[x.cls].line === 'front' ? 'Front' : 'Back'}</small>${bar(x.strain, strainCls(x.strain), x.name + ' strain')}<small class="dim">${strainWord(x.strain)}</small></button>`).join('') || '<p class="small dim">Everyone is out.</p>'}</div>`;
   if (sel.length) h += partyPanel(sel);
   const camps = Math.max(0, t.rooms - 2) * 0.2;
@@ -862,6 +898,7 @@ function heroSheet(h) {
     <p class="small"><i>${esc(c.blurb)}</i></p><p class="small"><span class="bw-chip good">${esc(c.perk.replace(/\.$/, ''))}</span> ${esc(LINES[c.line].text)}</p>
     <div class="row"><span class="bw-label">Level</span>${bar(h.lv >= MAX_LV ? 100 : h.xp / xpNeed(h.lv) * 100, 'solid', 'Experience')}<span class="bw-stat"><small>${h.lv >= MAX_LV ? 'Max' : `${fmt(h.xp)}/${fmt(xpNeed(h.lv))}`}</small></span></div>
     <div class="row"><span class="bw-label">Strain</span>${bar(h.strain, strainCls(h.strain), 'Strain')}<span class="bw-stat"><small>${Math.round(h.strain)}</small></span></div>
+    <button class="help" data-help="strain">${strainWord(h.strain)}. What is strain?</button>
     <p class="small">Attack ${atk(h).toFixed(1)} · health ${Math.round(maxHp(h))}${h.hp < 0.99 ? ` (${Math.round(h.hp * 100)}%)` : ''} · power ${power(h)}</p>`;
   s += h.quirks.length ? `<ul class="qlist">${h.quirks.map(q => { const Q = QUIRKS[q]; return `<li><span class="bw-chip ${Q.good ? 'good' : 'bad'}">${esc(Q.name)}</span><span class="small dim">${quirkText(Q)}</span>${!Q.good && S.b.chapel.lv ? `<button class="bw-btn" data-cure="${h.id}:${q}" ${have('relic') >= 1 && !h.out ? '' : 'disabled'}>Lift (1 relic)</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="small dim">No quirks yet. The fog will give them some.</p>';
   s += statPanel(h) + skillPanel(h) + perkPanel(h) + trinketSlots(h);
@@ -976,6 +1013,8 @@ function renderSheet() {
   else if (s.k === 'intro') body = introSheet();
   else if (s.k === 'sell') body = sellSheet(s.id);
   else if (s.k === 'buffs') body = buffSheet();
+  else if (s.k === 'chart') body = chartSheet();
+  else if (s.k === 'help') body = strainHelp();
   const old = el.querySelector('.sheet'), keep = old && el.dataset.k === s.k + ':' + (s.id ?? '') ? old.scrollTop : 0;
   el.dataset.k = s.k + ':' + (s.id ?? '');
   el.innerHTML = `<div class="sheet bw-panel" role="dialog" aria-modal="true"><button class="x" data-close aria-label="Close">${icon('<path d="M6 6l12 12M18 6L6 18"/>')}</button>${body}</div>`;
@@ -1020,7 +1059,7 @@ function render() {
   main.innerHTML = p === 'map' ? pMap() : p === 'party' ? pParty() : p === 'town' ? pTown() : pLamp();
   for (const b of document.querySelectorAll('#nav button')) { if (b.dataset.nav === p) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   const back = S.runs.filter(r => !r.done && now() >= r.end).length, ready = goalDone();
-  $('#nav [data-nav="map"]').classList.toggle('ping', back > 0 || ready);
+  $('#nav [data-nav="map"]').classList.toggle('ping', back > 0 || ready || chartReady());
   const town = BUILDINGS.some(b => unlocked(b) && !S.b[b.id].lv && canPay(buildCost(b.id)));
   $('#nav [data-nav="town"]').classList.toggle('ping', idle() > 0 || town);
   const gift = (Object.keys(S.chest).length > 0 && S.heroes.some(h => !h.out && h.trinkets.includes(null))) || S.heroes.some(h => !h.out && (perkDue(h) || skillDue(h)));
@@ -1081,6 +1120,9 @@ document.addEventListener('click', e => {
   else if (d.keep) { const [id, f] = d.keep.split(':'); S.keep[id] = +f; if (+f === 1) delete S.keep[id]; quay(); save(); renderSheet(); }
   else if (d.proj) { const p = PROJECTS.find(x => x.id === d.proj), c = p && projCost(p); if (p && !S.works && (S.proj[p.id] || 0) < p.stages && canPay(c)) { pay(c); S.works = { id:p.id, start:now(), end:now() + projTime(p) }; toast(`The crew starts on ${p.name} ${stageName((S.proj[p.id] || 0) + 1)}`); save(); } }
   else if ('buffs' in d) { openSheet({ k:'buffs' }); return; }
+  else if ('chart' in d) { openSheet({ k:'chart' }); return; }
+  else if (d.help) { openSheet({ k:'help', id:d.help, back:U.sheet }); return; }
+  else if (d.node) { const n = CHART_NODES.find(x => x.id === d.node); if (n && chartOpen(n) && n.cost <= marks()) { S.chart[n.id] = true; toast(`Marked on the chart: ${n.name}`); flashAt(); save(); renderSheet(); } }
   else if (d.skill) { const [id, k] = d.skill.split(':'), h = heroById(+id); if (h && skillDue(h) && !h.out && SKILLS[k] && SKILLS[k].cls === h.cls && !h.skills.includes(k)) { h.skills.push(k); toast(`${h.name} learned ${SKILLS[k].name}`); save(); renderSheet(); } }
   else if (d.perk) {
     const [id, i, c] = d.perk.split(':').map(Number), h = heroById(id);
@@ -1178,7 +1220,7 @@ requestAnimationFrame(frame);
 // Debug and test hooks (see CLAUDE.md): read state, roll a run, and move the clock forward.
 window.__bw = { S:() => S, sim:(id, ids, sup) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, 90, Math.random() * 1e9 | 0),
   odds:(id, ids, sup, order) => odds(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, order || S.order), skip:ms => { SKEW += ms; tick(); },
-  send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render };
+  send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render, marks, marksEarned, chartOpen, chartNodes:CHART_NODES, maxParties };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
