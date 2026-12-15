@@ -89,13 +89,14 @@ const PROJECTS = [
 // foeHp/foeDmg: a danger 1 foe, times hpGrow/dmgGrow per danger level. walk: strain per room, before darkness.
 const RUN_RISK = { sigma:0.25, strain:1.5, walk:2, rounds:10, bossHp:2.6, bossRounds:14, foeHp:25, hpGrow:1.44, foeDmg:8, dmgGrow:1.325 };
 
-// Run orders, picked in the planner for each run. retreat: strain that turns the party back.
-// downs: how many knocked down before they turn back (half: half the party, last: all but one).
-// drop: share of the haul left behind when the party breaks.
+// Run orders, picked in the planner for each run: safer and poorer, or richer and riskier.
+// dmg: damage the party takes, strain: strain taken, loot and xp: what they bring home (all multipliers).
+// retreat: strain that turns the party back. downs: how many knocked down before they turn back
+// (one, half: half the party, last: all but one). drop: share of the haul left behind when a run fails.
 const ORDERS = {
-  cautious: { name:'Cautious', text:'Turn back at the first knock-down or when anyone grows uneasy. Strain taken is 20% lower.', retreat:55, downs:'one', strain:0.8, loot:1, xp:1, drop:0 },
-  steady:   { name:'Steady',   text:'Turn back when half the party is down or anyone is near shaken.', retreat:85, downs:'half', strain:1, loot:1, xp:1, drop:0 },
-  bold:     { name:'Bold',     text:'Press on until only one is standing. 30% more loot and 25% more experience, but strain taken is 25% higher and a broken party leaves half its haul in the fog.', retreat:101, downs:'last', strain:1.25, loot:1.3, xp:1.25, drop:0.5 },
+  cautious: { name:'Cautious', text:'Slow and careful: they take 25% less damage and 20% less strain, but search less and bring home 30% less loot and 10% less experience.', dmg:0.75, retreat:85, downs:'half', strain:0.8, loot:0.7, xp:0.9, drop:0 },
+  steady:   { name:'Steady',   text:'The usual pace. They turn back when half the party is down or anyone is near shaken.', dmg:1, retreat:85, downs:'half', strain:1, loot:1, xp:1, drop:0 },
+  bold:     { name:'Bold',     text:'Fast and greedy: 35% more loot and 25% more experience, but they take 30% more damage and 20% more strain, and a failed run leaves half its haul in the fog.', dmg:1.3, retreat:85, downs:'half', strain:1.2, loot:1.35, xp:1.25, drop:0.5 },
 };
 
 // The Keeper's chart: a lasting tree paid for in marks, which come only from progress (never coins).

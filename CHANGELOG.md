@@ -4,6 +4,7 @@ What changed in each release, newest first. Add a line under **Unreleased** in t
 
 ## Unreleased
 
+- **Orders make sense now.** Cautious is the safest choice (less damage and strain, less loot), Steady is the middle and Bold is the riskiest (more loot and experience, more damage and strain, and half the haul is lost if it fails). All three turn back by the same rule, so Cautious always shows the best odds.
 - **Quicker Town.** A sticky jump bar (Stores, Projects, Buildings) sits at the top of Town, and each section folds down to a one-line summary when you tap its heading, such as "7 built · 2 ready to raise". Folds are remembered.
 - **The Keeper's chart.** A lasting tree on the Map with four branches (Expeditions, Town, Storms, Fortune) of six marks each. It's paid for in marks earned only from progress: tiles charted, beacons, log entries and storms held. Old saves count theirs at once. It includes a second and third boat for more parties at once, faster town work, stronger walls, more loot and more.
 - **What is strain?** Tap it on the hero sheet or in the planner for a plain explanation of what raises strain, what it does and what lowers it.
