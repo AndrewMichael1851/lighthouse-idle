@@ -54,7 +54,7 @@ Production is meant to outrun what parties use, and the extra turns into coins i
 - **Caps.** Each store holds a set amount (300 fish, 120 lamp oil, 80 brass and so on at warehouse level 1, times 1.45 a warehouse level). Coins, fog essence and relics have no cap.
 - **The quay.** Anything over the cap, or over what the player chose to keep (all, 75%, 50%, 25% or none, set by tapping a store), sells to the quay trader on its own at 35% of its price. Selling by hand pays full price. Nothing is ever wasted.
 - **Coins come from** the quay, selling by hand, expedition finds and first-clear bonuses, keeper's log rewards, storm nights and spare trinkets. The coin counter in the top bar opens a sheet that says so.
-- **Coins go to** buildings, the warehouse, gear, the lamp, defenses, recruits, perk switches and town projects.
+- **Coins go to** buildings, the warehouse, gear, the lamp, defenses, recruits, skill tree resets and town projects.
 
 ## Town projects
 
@@ -117,7 +117,7 @@ Six classes, two lines. Front line takes most hits.
 
 - **Levels** go to 40. Attack and health grow 9% a level, compounding. Experience comes per room survived and grows with danger; each level needs 30% more.
 - **Gear** is shared by every hero: weapon and armour tiers made at the Workshop (8 tiers each, each workshop level allows one more).
-- **Perk choices** at levels 5, 10 and 20: each class has two options per tier (Harpooner level 5: Braced stance, −12% damage taken, or Long reach, +12% attack). A hero picks once the level is reached; a pick can be switched at home for 40 coins times the hero's level, which also gives late coins somewhere to go.
+- **Skill trees** (phase 3; they replaced perk choices): each class has three branches of five steps, such as Harpooner's Brawler, Hunter and Anchor. A hero earns a point every 2 levels. Steps cost 1, 2, 2, 3 and 3 points and are bought in order. The first four add small boosts, and the fifth teaches the branch's skill, or gives a bigger boost if the hero already knows it. A full branch costs 11, so a level 40 hero can finish one branch and most of a second. A reset at home costs 40 coins times the hero's level. Data lives in `TREE` and `TREES`. Old perk picks are no longer read, and every hero gets points from their level.
 - **Trinkets** give each hero a build of their own. Every hero has 2 slots. Trinkets come home from cleared runs (12% plus 2% per danger level, at most 35%), and each guardian always gives up its own storied trinket the first time it falls (25% on later clears). Common ones are small, rare ones (danger 3 and up) are bigger and most carry a catch (Brass knuckles: +25% attack, −8% health). They use the same effects as quirks, plus damage taken. Swap them freely at home; spares sell to the trader. Nothing is ever lost: letting a hero go returns their trinkets to the chest.
 - **Stats** make two heroes of one class differ. Each hero rolls Brawn, Wits and Nerve from 2 to 8 when hired, plus a class lean (Harpooner +2 Brawn, Lamplighter +2 Wits, Chaplain +2 Nerve, the others +1 to two). 5 is average. Every point away from 5 is worth: Brawn ±4% attack and health; Wits ±3% loot, ±1% party oil and a better eye for traps (the party's best Wits counts); Nerve ∓4% strain taken. The main lean stat rises by 1 every 5 levels, up to 12. The first four keepers start with set stats. Numbers live in `STATS`, `STAT_RULES` and `STAT_LEAN`.
 - **Skills:** each class has 4 (`SKILLS` in data.js). A hero rolls one when hired and picks a second from the rest at level 10. Skills fire on runs and some say so in the log: Pin (the foe loses its first blow), Flare (lights dark rooms), Calm word, Volley, Powder keg, Hold the line and more. Some help the whole party, so mixing heroes with different skills matters.
@@ -171,11 +171,11 @@ Measured with `scripts/playtest.cjs`, a bot that checks in every 1 or 2 game hou
 
 | Checking in every 2 hours | Reached |
 |---|---|
-| First beacon | about 16 to 26 hours |
+| First beacon | about 12 to 28 hours |
 | 20 tiles | about 2 days |
 | Second beacon | about 2 days |
 | 30 tiles | about 3 days |
-| Third beacon | about 4.5 days |
+| Third beacon | about 4 to 4.5 days |
 | Every tile | about 2 weeks |
 | 10 mastery stars | about 1 day |
 | 50 mastery stars | about 7 days |
@@ -183,7 +183,7 @@ Measured with `scripts/playtest.cjs`, a bot that checks in every 1 or 2 game hou
 | Deep fog, depth 1 | a few hours after the Heart (about day 13) |
 | Deep fog, depth 9 | about day 20 (guardians at 5 and 10 slow it; deep kit 16) |
 
-A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, picks perks and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). With build times (Dec 14) the bot finishes about 40 project stages in two weeks, the same pace as before, since one crew working around the clock keeps up with what coins allow. Essence is still the late bottleneck, though bounties ease it: with the board (Dec 15) the bot reaches the clockwork rotator (lamp 5) at about 5.5 days instead of 10, and lamp 6 by day 12. The bot prefers cleared tiles that move a bounty along and claims bounties at each check-in.
+A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, spends skill tree points and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). With build times (Dec 14) the bot finishes about 40 project stages in two weeks, the same pace as before, since one crew working around the clock keeps up with what coins allow. Essence is still the late bottleneck, though bounties ease it: with the board (Dec 15) the bot reaches the clockwork rotator (lamp 5) at about 5.5 days instead of 10, and lamp 6 by day 12. The bot prefers cleared tiles that move a bounty along and claims bounties at each check-in.
 
 ## Offline progress
 
@@ -205,6 +205,7 @@ Ideas that fit the pillars, roughly in order. None are promised.
 |---|---|
 | 2026-12-16 | The Deep fog: endless depths past the Heart of the Fog with a depth record and a deep kit to soak up late coins and stores. A whole danger level per depth walled the bot at the first guardian, so depths are half a danger step each. |
 | 2026-12-15 | Tile mastery and a bounty board (Andrew picked these and Deep fog from a fun review; he turned down reworked storm nights). Measured: the keeper's log ran out around hour 100 and the bot cleared only 4 new tiles from day 4.5 to 13, with nothing else to aim at. |
+| 2026-12-15 | Per-hero skill trees replace perks (phase 3, the last of the progression plan). Step costs were raised from 1-1-2-2-3 to 1-2-2-3-3 after the bot ran about 15% fast. |
 | 2026-12-15 | Orders reworked after Andrew found them backward (Cautious showed the lowest odds because it turned back early). Now they share one turn-back rule and trade damage and strain against loot, so Cautious is safest and poorest and Bold riskiest and richest. Typical spread at a party's level: Cautious about +10, Bold about −15 points against Steady. |
 | 2026-12-15 | The Keeper's chart (phase 2): a 24-node lasting tree paid for in marks from progress, never coins. Plus a strain explainer, after Andrew asked what strain does. |
 | 2026-12-15 | Hero stats and skills (phase 1 of 3; Andrew picked all four: stats and skills, then a global Keeper's chart, then per-hero skill trees replacing perks). Foes got a little tougher to match. |

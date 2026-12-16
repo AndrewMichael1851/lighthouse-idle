@@ -12,8 +12,8 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { DEEP, MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART };', ctx, { filename: 'site/js/data.js' })
-const { DEEP, MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { DEEP, MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART, TREE, TREES };', ctx, { filename: 'site/js/data.js' })
+const { DEEP, MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART, TREE, TREES } = ctx.__t
 
 const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
 const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
@@ -135,6 +135,13 @@ if (!(SKILL_SECOND > 1) || !(STAT_RULES.max >= 10)) bad('SKILL_SECOND and STAT_R
     for (const n of b.nodes) { if (ids.has(n.id)) bad(`CHART: duplicate node id "${n.id}"`); ids.add(n.id)
       if (!(n.cost >= 1) || !n.name || !n.text) bad(`CHART.${n.id}: needs name, text and a cost of 1 or more`)
       for (const k of Object.keys(n.fx)) if (!fxKeys.includes(k)) bad(`CHART.${n.id}: unknown effect "${k}"`) } } }
+// Skill trees: every class has one, branch ids are unique, the capstone skill belongs to the class, effects are known.
+if (!(TREE.every >= 1) || !TREE.costs.length || !(TREE.reset >= 0)) bad('TREE: needs every, costs and reset')
+for (const c of Object.keys(CLASSES)) { const t = TREES[c]; if (!t || !t.length) { bad(`TREES: class "${c}" has no tree`); continue }
+  const ids = new Set(); for (const b of t) { if (ids.has(b.id)) bad(`TREES.${c}: duplicate branch "${b.id}"`); ids.add(b.id)
+    if (!b.name || !b.blurb) bad(`TREES.${c}.${b.id}: needs name and blurb`)
+    if (!SKILLS[b.skill] || SKILLS[b.skill].cls !== c) bad(`TREES.${c}.${b.id}: skill "${b.skill}" is not a ${c} skill`)
+    for (const fx of [b.fx, b.alt]) for (const k of Object.keys(fx || {})) if (!['atk', 'hp', 'guard', 'strain', 'loot', 'oil', 'xp', 'party'].includes(k)) bad(`TREES.${c}.${b.id}: unknown effect "${k}"`) } }
 // Tile mastery: five rising star thresholds; milestones rise, fit the chart and use the chart's effect keys.
 { const fxKeys = ['oil', 'strain', 'xp', 'power', 'loot', 'quay', 'storm', 'parties', 'roster', 'pop', 'work', 'cap', 'works', 'wall', 'lamp', 'watch', 'trinket', 'recruit', 'essence']
   if (MASTERY.stars.length !== 5 || MASTERY.stars.some((c, i) => !(c >= 1) || (i && c <= MASTERY.stars[i - 1]))) bad('MASTERY.stars: five rising clear counts, starting at 1 or more')
