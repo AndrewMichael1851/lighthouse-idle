@@ -32,9 +32,9 @@ To install on an iPhone: open the link in Safari, tap Share, then Add to Home Sc
 | 6 | Storm nights every 36 hours once they start: waves at the sea wall, defended by cannons, the lamp and the heroes at home | ✅ |
 | 7 | Keeper's log: 23 goals that teach the game and pay out | ✅ |
 | 8 | Offline progress up to 24 hours with a welcome back sheet | ✅ |
+| 9 | Animated flat scene (beam, fog, rain, lightning, beacons, storm foes) in the Brass and soot look; installable offline PWA; save codes | ✅ |
 | 10 | Tile mastery (five stars per tile, nine chart-wide milestones) and a bounty board of timed goals | ✅ |
 | 11 | The Deep fog: endless depths past the Heart of the Fog, a depth record and the deep kit | ✅ |
-| 9 | Animated flat scene (beam, fog, rain, lightning, beacons, storm foes) in the Brass and soot look; installable offline PWA; save codes | ✅ |
 
 Ideas for later are in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md#roadmap).
 
