@@ -49,6 +49,9 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 | `fold` | Section id to true when folded (Town: stores, projects, buildings) |
 | `chart` | Keeper's chart node id to true once marked. Marks are not stored: `marksEarned()` counts them from the save and `marks()` takes off what was spent |
 | `order` | The last run order used (`ORDERS` key); the planner starts on it |
+| `board` | The bounty board: `list` of posted bounties (`kind`, `n`, `got`, `d`, `type`/`tile`/`res`, `reward`, `trinket`, `until`), `next` (when the next goes up, 0 until it opens), `done` (claimed), `seq`. `boardTick(t)` posts and takes down from `tick()`; `bountyProgress(run)` runs in `collect` |
+
+Mastery stars are not stored: `starsOf(tileId)` counts them from `cleared`, and `chartFx(key)` adds reached milestones (`mileFx`) to the Keeper's chart bonuses. Runs also store their `order` so Bold bounties can check it.
 
 `fresh()` defines every field. Loading merges a save over `fresh()`, so new fields get defaults.
 
@@ -122,5 +125,6 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 | `__bw.sim(tileId, heroIds, supplies?)` | Rolls one run and returns the outcome |
 | `__bw.odds(tileId, heroIds, supplies?, order?)` | The planner's odds |
 | `__bw.marks()`, `marksEarned()`, `chartOpen(node)`, `chartNodes`, `maxParties()` | The Keeper's chart, for the bot |
+| `__bw.stars(tileId)`, `starsAll()`, `board()`, `claim(id)`, `bountyText(b)` | Tile mastery and the bounty board, for the bot |
 | `__bw.skip(ms)` | Moves the game clock forward, as if you were away |
 | `__bw.send`, `__bw.collect`, `__bw.openTile`, `__bw.buildCost`, `__bw.recruitCost`, `__bw.render` | Engine functions for scripts |

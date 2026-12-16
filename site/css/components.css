@@ -51,6 +51,10 @@
 /* Trinket ranks: common reads like a plain chip, rare in brass, storied in lamp light. */
 .bw-rank-2 { border-color: var(--c-brass); color: var(--c-brass); font-style: normal; }
 .bw-rank-3 { border-color: var(--c-lamp); color: var(--c-lamp); font-style: normal; box-shadow: 0 0 6px var(--c-beam); }
+/* Mastery stars: five small pips, brass when earned. Always paired with words or an aria-label nearby. */
+.bw-stars { display: inline-flex; gap: 2px; vertical-align: middle; }
+.bw-stars i { width: 5px; height: 5px; border: var(--border) solid var(--c-line); border-radius: var(--r-sm); }
+.bw-stars i.on { background: var(--c-brass); border-color: var(--c-brass); }
 
 /* Portrait: brass silhouette on oxblood */
 .bw-portrait { flex: none; width: var(--portrait); height: var(--portrait); background: var(--c-oxblood); border: var(--border) solid var(--c-line); border-radius: var(--r-sm); fill: var(--c-brass); color: var(--c-brass); }

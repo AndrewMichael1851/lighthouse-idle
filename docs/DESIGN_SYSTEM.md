@@ -127,6 +127,7 @@ All live in `components.css`, are shown in the style guide, and start with `bw-`
 | Ledger | `.bw-ledger` | Icon, name, amount rows; the welcome back report |
 | Label, tag, chip | `.bw-label`, `.bw-tag`, `.bw-chip` + `.good` / `.bad` | Labels, short states (SHAKEN), quirks |
 | Trinket rank | `.bw-chip` + `.bw-rank-1` / `.bw-rank-2` / `.bw-rank-3` | Trinket names: common plain, rare in brass, storied in lamp light with a soft glow |
+| Stars | `.bw-stars` with five `<i>`, `.on` when earned | Tile mastery pips on the chart, tile sheet and reports. Decorative (`aria-hidden`): the tile's label or nearby words say the count |
 | Portrait | `.bw-portrait` | Hero faces |
 | Hero row | `.bw-hero` (+ `.bw-panel`) | Roster and party lists |
 | Log | `.bw-log` | Expedition and night reports |

@@ -58,6 +58,12 @@ a { color: var(--c-brass); }
 .help { background: none; border: 0; padding: var(--s-1) 0; color: var(--c-brass); font: inherit; font-size: var(--t-sm); text-decoration: underline dotted; text-underline-offset: 3px; }
 .chartbtn { display: flex; flex-direction: column; gap: var(--s-1); width: 100%; text-align: left; color: inherit; font: inherit; }
 .chartbtn.due { border-color: var(--c-ok); }
+.board { display: flex; flex-direction: column; gap: var(--s-2); }
+.bounty { display: flex; flex-direction: column; gap: var(--s-1); padding-bottom: var(--s-2); border-bottom: var(--border) solid var(--c-panel-edge); }
+.bounty p { margin: 0; }
+.bounty.ready > p:first-child { color: var(--c-ok); }
+.tile .bw-stars { position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); }
+.tile .bw-stars i { width: 4px; height: 4px; }
 .orders { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-1); }
 .orders .bw-btn { padding: 0 var(--s-1); }
 .orders small { font-variant-numeric: tabular-nums; opacity: 0.8; }

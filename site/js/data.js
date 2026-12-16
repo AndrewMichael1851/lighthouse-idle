@@ -432,4 +432,42 @@ const GOALS = [
   { id:'lamp5',     text:'Fit the clockwork rotator',                  reward:{ relic:2 } },
   { id:'beacon3',   text:'Light the beacon on the Great Rib',          reward:{ relic:4 } },
   { id:'heart',     text:'Clear the Heart of the Fog',                 reward:{ relic:10 } },
+  { id:'star3',     text:'Raise any tile to three mastery stars',      reward:{ essence:10 } },
+  { id:'bounty5',   text:'Claim 5 bounties from the board',            reward:{ relic:2 } },
+  { id:'stars50',   text:'Earn 50 mastery stars across the chart',     reward:{ relic:4, essence:30 } },
 ];
+
+// Tile mastery. Every clear of a tile counts toward its stars: stars[i] is the clears needed for star i + 1,
+// so the first clear is star I. Each star on a tile: loot there +loot, strain taken there −strain.
+// At five stars, runs there take `quick` less time. Stars across the whole chart reach milestones with
+// lasting bonuses; milestone fx use the Keeper's chart keys (see CHART) and add to them.
+const MASTERY = {
+  stars:[1, 3, 6, 10, 15], loot:0.08, strain:0.04, quick:0.2,
+  milestones:[
+    { at:10,  name:'Known waters',     fx:{ xp:0.05 },               text:'5% more experience.' },
+    { at:20,  name:'Worn paths',       fx:{ oil:0.05 },              text:'Parties burn 5% less oil.' },
+    { at:35,  name:'Every cove by name', fx:{ loot:0.06 },           text:'6% more loot everywhere.' },
+    { at:50,  name:'Old hands',        fx:{ strain:0.05 },           text:'Heroes take 5% less strain.' },
+    { at:70,  name:'Tide tables',      fx:{ trinket:0.03 },          text:'Trinkets turn up 3% more often.' },
+    { at:95,  name:'Harbour lore',     fx:{ power:0.05 },            text:'Every hero 5% stronger.' },
+    { at:125, name:'Fog-wise',         fx:{ essence:0.15 },          text:'15% more fog essence.' },
+    { at:160, name:'The coast remembers', fx:{ loot:0.1, xp:0.1 },   text:'10% more loot and experience.' },
+    { at:195, name:'Keeper of the coast', fx:{ power:0.1 },          text:'Every hero another 10% stronger.' },
+  ],
+};
+
+// The bounty board. Up to `slots` bounties are posted at once: `first` when the board opens (after `opens`
+// tiles are charted), then one more every `every` seconds while there's room. Each stays `lasts` seconds;
+// one that runs out simply comes down, nothing is lost. Rewards scale with the danger the bounty asks for:
+// coins = coins × d^grow × pay, essence from danger `essenceAt` up, and some carry a relic or a trinket.
+const BOUNTY = { slots:3, first:2, every:3 * 3600, lasts:12 * 3600, opens:3, coins:40, grow:1.6, essenceAt:4, essence:0.8, relic:0.15, relicAt:6, trinket:0.2 };
+// Kinds of bounty. text fills in {n} {times} (once, twice, 3 times) {type} {tile} {res} {d}. n: the range asked for (bring: runs' worth of loot).
+// d: how deep it asks, from the deepest danger cleared (best) plus this offset.
+const BOUNTIES = {
+  type:  { text:'Clear {type} tiles {times}',                         n:[2, 3], pay:1,   tip:'Any {type} tile counts.' },
+  tile:  { text:'Clear {tile} {times}',                           n:[2, 3], pay:1.1, tip:'Each clear also counts toward its mastery stars.' },
+  bring: { text:'Bring home {n} {res}',                                  n:[2, 3], pay:1,   tip:'From any run, cleared or not.' },
+  deep:  { text:'Clear a tile of danger {d} or more',                    n:[1, 1], pay:1.4, d:0, tip:'Your deepest charted waters.' },
+  bold:  { text:'Clear a tile of danger {d} or more on Bold orders',     n:[1, 1], pay:1.6, d:-1, tip:'Bold is riskier but richer. Pick it in the planner.' },
+  calm:  { text:'Clear a tile of danger {d} or more with nobody above 50 strain', n:[1, 1], pay:1.4, d:-2, tip:'Rested heroes, rations and a chaplain help.' },
+};
