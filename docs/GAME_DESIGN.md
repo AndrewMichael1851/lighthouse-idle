@@ -91,6 +91,17 @@ Short goals for the long middle of the game. The board opens once 3 tiles are ch
 - The run report says which bounties a run moved along, the Next up strip shows a bounty to claim or the next one going up, and the Map tab gets a dot when one is ready.
 - Three log entries follow the Heart of the Fog: three stars on a tile, 5 bounties claimed, and 50 stars.
 
+## The Deep fog
+
+The chart ends at the Heart of the Fog, but the game doesn't. Clearing the Heart opens the Deep fog on the Map: endless depths below it, with no last one (`DEEP` in data.js).
+
+- **Depths:** depth n is danger 13 + n/2, with 6 rooms plus one every 5 depths (at most 10). Each room takes 30 minutes however deep, so a descent is about 3 to 5 hours. Every fifth depth has a guardian (the Lantern Eater, Old Mother Brine and others, in turn). The tile type cycles, which sets the loot.
+- **Picking a depth:** a stepper on the Deep fog panel picks any depth from 1 to one past the deepest reached. Going back to a shallower depth is the way to farm essence.
+- **First clears** of a depth pay the usual first-clear bonus plus 4 essence × depth, and a relic at each guardian. The panel shows the deepest depth reached as a record.
+- **The deep kit** is the late sink for coins and stores. Each level makes keepers 10% stronger in the deep only (as softer foes in the run). Coins cost 1.3 times more each level, from 20,000. Brass, glass and oil cost only 1.15 times more, so they stay under the store caps for longer.
+- Depths are not chart tiles: they don't count toward charted tiles, marks, mastery stars, beacons or storm strength. Bounties for a danger or a tile type do count them.
+- Four log entries follow: clear depth 1, buy a deep kit, bring down the guardian of depth 5, and reach depth 10.
+
 ## Heroes
 
 Six classes, two lines. Front line takes most hits.
@@ -169,6 +180,8 @@ Measured with `scripts/playtest.cjs`, a bot that checks in every 1 or 2 game hou
 | 10 mastery stars | about 1 day |
 | 50 mastery stars | about 7 days |
 | Bounties claimed | about 2 a day (33 in two weeks) |
+| Deep fog, depth 1 | a few hours after the Heart (about day 13) |
+| Deep fog, depth 9 | about day 20 (guardians at 5 and 10 slow it; deep kit 16) |
 
 A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, picks perks and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). With build times (Dec 14) the bot finishes about 40 project stages in two weeks, the same pace as before, since one crew working around the clock keeps up with what coins allow. Essence is still the late bottleneck, though bounties ease it: with the board (Dec 15) the bot reaches the clockwork rotator (lamp 5) at about 5.5 days instead of 10, and lamp 6 by day 12. The bot prefers cleared tiles that move a bounty along and claims bounties at each check-in.
 
@@ -190,6 +203,7 @@ Ideas that fit the pillars, roughly in order. None are promised.
 
 | Date | Decision |
 |---|---|
+| 2026-12-16 | The Deep fog: endless depths past the Heart of the Fog with a depth record and a deep kit to soak up late coins and stores. A whole danger level per depth walled the bot at the first guardian, so depths are half a danger step each. |
 | 2026-12-15 | Tile mastery and a bounty board (Andrew picked these and Deep fog from a fun review; he turned down reworked storm nights). Measured: the keeper's log ran out around hour 100 and the bot cleared only 4 new tiles from day 4.5 to 13, with nothing else to aim at. |
 | 2026-12-15 | Orders reworked after Andrew found them backward (Cautious showed the lowest odds because it turned back early). Now they share one turn-back rule and trade damage and strain against loot, so Cautious is safest and poorest and Bold riskiest and richest. Typical spread at a party's level: Cautious about +10, Bold about −15 points against Steady. |
 | 2026-12-15 | The Keeper's chart (phase 2): a 24-node lasting tree paid for in marks from progress, never coins. Plus a strain explainer, after Andrew asked what strain does. |

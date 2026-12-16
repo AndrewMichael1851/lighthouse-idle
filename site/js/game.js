@@ -51,12 +51,26 @@ function fresh() {
     gear:{ weapon:0, armour:0 }, lamp:0, cleared:{}, beacons:{}, runs:[], runId:1,
     recruits:[], recruitAt:0, def:{ cannons:0, walls:0 },
     storm:{ next:0, count:0, held:0, sim:null, last:null }, damaged:{},
-    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady', chart:{}, fold:{}, board:{ list:[], next:0, done:0, seq:1 } };
+    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady', chart:{}, fold:{}, board:{ list:[], next:0, done:0, seq:1 }, deep:{ best:0, kit:0, pick:1, clears:0 } };
 }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || S.v !== 2) S = fresh();
 else { const f = fresh(); for (const k in f) if (S[k] === undefined) S[k] = f[k]; for (const x of BUILDINGS) if (!S.b[x.id]) S.b[x.id] = f.b[x.id]; for (const h of S.heroes) { if (!h.trinkets) h.trinkets = [null, null]; if (!h.perks) h.perks = []; const r = rng(h.id * 7919 + 17); if (!h.stats) h.stats = (h.id <= 4 && START_STATS[h.id]) ? { ...START_STATS[h.id] } : rollStats(h.cls, r); if (!h.skills) h.skills = [rollSkill(h.cls, r)]; } }
+// The Deep fog: a tile made on demand for each depth, kept in TM so runs, the planner and reports treat it like any other.
+// Depth tiles are not on the chart (TILES), so they never count toward charted tiles, marks, mastery or storms.
+function deepTile(n) {
+  const id = 'deep_' + n;
+  if (!TM[id]) TM[id] = { id, deep:n, name:`The Deep Fog, depth ${n}`, x:-9, y:99, type:DEEP.types[(n - 1) % DEEP.types.length], d:DEEP.d0 + n * DEEP.dStep,
+    rooms:Math.min(DEEP.roomsMax, DEEP.rooms + Math.floor(n / DEEP.roomsEvery)), boss:n % DEEP.bossEvery ? undefined : DEEP.guardians[(n / DEEP.bossEvery - 1) % DEEP.guardians.length], rt:DEEP.room * 1000 };
+  return TM[id];
+}
+for (const r of S.runs) if (/^deep_\d+$/.test(r.tile)) deepTile(+r.tile.slice(5));
+const deepOpen = () => cleared(DEEP.opens);
+const kitM = () => 1 + DEEP.kit.per * S.deep.kit;
+const kitCost = () => ({ ...scaleCost(DEEP.kit.base, DEEP.kit.grow, S.deep.kit + 1), ...scaleCost(DEEP.kit.mats, DEEP.kit.matGrow, S.deep.kit + 1) });
+// First clear: a new chart tile, or a depth below the deepest reached.
+const firstClear = t => t.deep ? t.deep > S.deep.best : !cleared(t.id);
 function save() { S.last = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 const have = id => S.res[id] || 0;
@@ -267,8 +281,8 @@ function simRun(tile, ids, sup, order, seed) {
   let flares = SK.flare || 0, powder = SK.powder || 0, holds = SK.hold || 0, calms = SK.calm ? 1 : 0, dredge = SK.dredge || 0;
   const knock = (x, lines) => { if (holds > 0 && who('hold')) { holds--; x.hp = 1; lines.push(['good', `${fn(who('hold'))} held the line. ${fn(x)} stayed on their feet.`]); return false; } x.hp = 0; x.down = true; return true; };
   const wits = Math.max(...hs.map(x => statOf(x.h, 'wits'))) - 5;
-  const stars = starsOf(tile.id);
-  const loot = {}, events = [], rt = roomTime(d) * (stars >= 5 ? 1 - MASTERY.quick : 1);
+  const stars = starsOf(tile.id), deepM = tile.deep ? kitM() : 1; // the deep kit: keepers stronger in the deep, as foes softer
+  const loot = {}, events = [], rt = (tile.rt || roomTime(d)) * (stars >= 5 ? 1 - MASTERY.quick : 1);
   const lootMult = (1 + 0.35 * (d - 1)) * (1 + stars * MASTERY.loot);
   let oil = sup.oil, rations = sup.ration, bands = sup.bandage, tonics = sup.tonic || 0, used = { oil:0, ration:0, bandage:0, tonic:0 };
   const up = hs.filter(x => !x.down);
@@ -292,7 +306,7 @@ function simRun(tile, ids, sup, order, seed) {
     for (const x of hs) if (!x.down) addStrain(x, RUN_RISK.walk * dm(x));
     if (dark && room === 0) lines.push(['bad', 'There was no oil to spare. The party went in dark.']);
     if (k === 'fight' || k === 'boss') {
-      let ehp = foeHp(d) * tide * (k === 'boss' ? RUN_RISK.bossHp : 0.8 + r() * 0.5) * (['cove', 'wreck'].includes(tile.type) ? 1 - Math.min(0.5, SK.undertow || 0) : 1), rounds = 0, edmg = foeDmg(d) * tide * (k === 'boss' ? 1.5 : 1);
+      let ehp = foeHp(d) * tide / deepM * (k === 'boss' ? RUN_RISK.bossHp : 0.8 + r() * 0.5) * (['cove', 'wreck'].includes(tile.type) ? 1 - Math.min(0.5, SK.undertow || 0) : 1), rounds = 0, edmg = foeDmg(d) * tide / deepM * (k === 'boss' ? 1.5 : 1);
       const most = k === 'boss' ? RUN_RISK.bossRounds : RUN_RISK.rounds, partyAtk = () => hs.filter(x => !x.down).reduce((s, x) => s + atk(x.h, tile.type), 0);
       let pins = SK.pin ? 1 : 0;
       // openers: free hits before the first round
@@ -327,7 +341,7 @@ function simRun(tile, ids, sup, order, seed) {
     } else if (k === 'trap') {
       const x = pick(r, live);
       if (r() < Math.min(0.9, 0.3 + (SK.trap || 0) + wits * STAT_RULES.trap)) lines.push(['', `${x.h.name.split(' ')[0]} spotted a rotten floor in time.`]);
-      else { x.hp -= foeDmg(d) * tide * 1.4 * O.dmg; if (x.hp <= 0) knock(x, lines); addStrain(x, 8 * dm(x)); lines.push(['bad', `${x.h.name.split(' ')[0]} ${pick(r, ['fell through rotten boards', 'was caught by a snapping line', 'breathed something foul'])}.`]); }
+      else { x.hp -= foeDmg(d) * tide / deepM * 1.4 * O.dmg; if (x.hp <= 0) knock(x, lines); addStrain(x, 8 * dm(x)); lines.push(['bad', `${x.h.name.split(' ')[0]} ${pick(r, ['fell through rotten boards', 'was caught by a snapping line', 'breathed something foul'])}.`]); }
     } else if (k === 'find') {
       for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 1.5 * findMult * (1 + (SK.find || 0)));
       if (SK.pearl) roll('coins', 8 * SK.pearl * (1 + d * 0.3));
@@ -370,7 +384,7 @@ function simRun(tile, ids, sup, order, seed) {
       if (opts.length) quirks[x.id] = pick(r, opts);
     }
   }
-  if (done && !cleared(tile.id)) { roll('coins', 30 * d ** 1.5); for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 3); }
+  if (done && firstClear(tile)) { roll('coins', 30 * d ** 1.5); for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 3); if (tile.deep) { roll('essence', DEEP.essence * tile.deep); if (tile.boss) roll('relic', 1); } }
   for (const k in used) used[k] = Math.ceil(used[k]);
   const trinket = done ? rollTrinket(tile, r) : null;
   return { done, back, events, loot, used, quirks, trinket,
@@ -418,7 +432,7 @@ function sendRun(tileId, ids, sup, order = S.order) {
 function collect(run) {
   if (run.done || now() < run.end) return null;
   run.done = true;
-  const o = run.o, tile = TM[run.tile], first = o.done && !cleared(run.tile), ups = [];
+  const o = run.o, tile = TM[run.tile], first = o.done && firstClear(tile), ups = [];
   for (const [k, n] of Object.entries(o.loot)) add(k, n);
   for (const [k, n] of Object.entries(run.back)) add(k, n);
   for (const id of run.ids) {
@@ -429,12 +443,13 @@ function collect(run) {
   }
   if (o.trinket && TRINKETS[o.trinket]) chestAdd(o.trinket);
   const starsBefore = starsOf(run.tile);
-  if (o.done) S.cleared[run.tile] = (S.cleared[run.tile] || 0) + 1;
+  if (o.done && tile.deep) { S.deep.best = Math.max(S.deep.best, tile.deep); S.deep.clears++; }
+  else if (o.done) S.cleared[run.tile] = (S.cleared[run.tile] || 0) + 1;
   const star = starsOf(run.tile) > starsBefore && starsBefore > 0 ? starsOf(run.tile) : 0;
   const adv = bountyProgress(run);
   S.st.collected++; S.st.rooms += o.events.length;
   let beacon = false;
-  if (first && tile.boss) { S.beacons[run.tile] = true; beacon = true; }
+  if (first && tile.boss && !tile.deep) { S.beacons[run.tile] = true; beacon = true; }
   if (first && run.tile === STORM.start && !S.storm.next) S.storm.next = now() + STORM.first * 1000;
   S.runs = S.runs.filter(r => !r.done || r === run).slice(-30);
   return { run, first, beacon, ups, star, adv };
@@ -577,6 +592,7 @@ const GOAL_DONE = {
   clear15:() => clearedCount() >= 15, beacon2:() => !!S.beacons.tidal_crypt, lamp5:() => S.lamp >= 4,
   beacon3:() => !!S.beacons.great_rib, heart:() => cleared('fog_heart'),
   star3:() => TILES.some(t => starsOf(t.id) >= 3), bounty5:() => S.board.done >= 5, stars50:() => starsAll() >= 50,
+  deep1:() => S.deep.best >= 1, deepkit:() => S.deep.kit >= 1, deep5:() => S.deep.best >= 5, deep10:() => S.deep.best >= 10,
 };
 const goal = () => GOALS[S.goal];
 const goalDone = () => goal() && GOAL_DONE[goal().id] && GOAL_DONE[goal().id]();
@@ -809,6 +825,18 @@ function boardPanel() {
   h += `<p class="small dim">${B.list.length < BOUNTY.slots ? `A new bounty goes up ${timer(B.next, 'in ')}.` : 'The board is full. Claim one to make room.'} A bounty that runs out just comes down.</p></div>`;
   return h;
 }
+function deepPanel() {
+  if (!deepOpen()) return S.beacons.great_rib ? heading('The Deep fog') + `<div class="bw-panel"><p class="small dim">Past the Heart of the Fog the water goes down and down. Clear the Heart to go deeper.</p></div>` : '';
+  const D = S.deep, n = clamp(D.pick, 1, D.best + 1), t = deepTile(n), on = runOn(t.id), cost = kitCost();
+  let h = heading('The Deep fog') + `<div class="bw-panel deep"><div class="row between"><span class="bw-label">Deepest reached</span><b class="bw-stat">${D.best ? `Depth ${D.best}` : 'None yet'}</b></div>
+    <div class="row between"><span class="stepper"><button class="bw-btn" data-depth="-1" aria-label="Shallower" ${n <= 1 ? 'disabled' : ''}>−</button><b>${n}</b><button class="bw-btn" data-depth="1" aria-label="Deeper" ${n > D.best ? 'disabled' : ''}>+</button></span>
+    <span class="small dim">Danger ${t.d} · ${t.rooms} rooms · about ${dur(t.rooms * t.rt)}</span></div>
+    <p class="small">${t.boss ? `Guarded by ${esc(t.boss)}. ` : ''}Brings back ${Object.keys(TYPES[t.type].loot).map(k => esc(RES[k].name.toLowerCase())).join(', ')} and fog essence.${n > D.best ? ` <span class="goodc">First clear: ${fmt(DEEP.essence * n)} more essence${t.boss ? ' and a relic' : ''}.</span>` : ''}</p>
+    ${on ? `<p class="small">A party is down there now. Back ${timer(on.end, 'in ')}.</p>` : activeRuns().length >= maxParties() ? '<p class="small dim">All parties are out.</p>' : `<button class="bw-btn wide" data-plan="${t.id}">Plan a descent</button>`}
+    <div class="row between"><span class="small"><span class="bw-chip">${esc(DEEP.kit.name)} ${D.kit}</span> Keepers ${pctOf(kitM() - 1)} stronger in the deep. Next: ${pctOf(kitM() - 1 + DEEP.kit.per)}.</span></div>
+    <div class="row between">${costHtml(cost)}<button class="bw-btn" data-kit ${canPay(cost) ? '' : 'disabled'}>Buy</button></div>${saveUp(cost)}</div>`;
+  return h;
+}
 function pMap() {
   const runs = activeRuns();
   let html = goalPanel() + chartButton() + boardPanel();
@@ -832,7 +860,7 @@ function pMap() {
     const st = cl ? starsOf(t.id) : 0;
     html += `<button class="${cls}" data-tile="${t.id}" aria-label="${esc(t.name)}${cl ? `, cleared, ${st} mastery ${st === 1 ? 'star' : 'stars'}` : ''}">${icon(TYPES[t.type].icon)}<span>${esc(t.name.replace(/^The /, ''))}</span><b class="d">${t.d}</b>${t.boss && !cl ? '<i class="bw-diamond"></i>' : ''}${lit ? '<i class="glow bw-flicker"></i>' : ''}${cl ? starPips(st) : ''}</button>`;
   }
-  html += `</div><p class="small dim center">The lamp lights ${reachRows()} ${reachRows() === 1 ? 'row' : 'rows'} of the chart. Beacons light the tiles around them.</p>` + (clearedCount() ? masteryButton() : '');
+  html += `</div><p class="small dim center">The lamp lights ${reachRows()} ${reachRows() === 1 ? 'row' : 'rows'} of the chart. Beacons light the tiles around them.</p>` + (clearedCount() ? masteryButton() : '') + deepPanel();
   return html;
 }
 const wearing = h => (h.trinkets || []).filter(Boolean);
@@ -1100,7 +1128,7 @@ function chestPanel() {
 function reportSheet(res) {
   const { run, first, beacon, ups } = res, t = TM[run.tile], o = run.o;
   let h = beacon ? `<div class="moment"><svg class="lantern bw-flicker" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l2 4H7z"/><rect x="8" y="7" width="8" height="9"/><path d="M10 16v3h4v-3"/></svg><h2 class="bw-title big">Beacon lit</h2><p>The fire on ${esc(t.name)} pushes the fog back for good.</p></div>`
-    : `<h2 class="bw-title">${o.done ? (first ? 'Charted' : 'Back safe') : 'Turned back'}</h2>`;
+    : `<h2 class="bw-title">${o.done ? (first ? (t.deep ? 'Deeper than ever' : 'Charted') : 'Back safe') : 'Turned back'}</h2>`;
   h += `<p class="small dim">${esc(t.name)} · ${o.events.length} of ${t.rooms} rooms</p>`;
   h += `<ul class="bw-log">${o.events.flatMap(e => e.lines.map(([c, l]) => `<li><span class="bw-label">Room ${e.room}</span><span class="${c}">${esc(l)}</span></li>`)).join('')}</ul>`;
   const loot = Object.entries(o.loot).filter(e => e[1] > 0);
@@ -1269,6 +1297,8 @@ document.addEventListener('click', e => {
   else if ('buffs' in d) { openSheet({ k:'buffs' }); return; }
   else if ('chart' in d) { openSheet({ k:'chart' }); return; }
   else if ('mastery' in d) { openSheet({ k:'mastery' }); return; }
+  else if (d.depth) { S.deep.pick = clamp(S.deep.pick + +d.depth, 1, S.deep.best + 1); save(); }
+  else if ('kit' in d) { const c = kitCost(); if (canPay(c)) { pay(c); S.deep.kit++; toast(`${DEEP.kit.name} ${S.deep.kit}: keepers ${pctOf(kitM() - 1)} stronger in the deep`); flashAt(b); save(); } }
   else if (d.bounty) { claimBounty(+d.bounty); flashAt(b); }
   else if (d.fold) { S.fold[d.fold] = !S.fold[d.fold]; save(); }
   else if (d.jump) { S.fold[d.jump] = false; render(); const el = document.getElementById('sec-' + d.jump), bar = main.querySelector('.bw-jump'); if (el) main.scrollTo({ top:el.offsetTop - main.offsetTop - (bar ? bar.offsetHeight : 0) - 8, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
@@ -1371,7 +1401,7 @@ requestAnimationFrame(frame);
 // Debug and test hooks (see CLAUDE.md): read state, roll a run, and move the clock forward.
 window.__bw = { S:() => S, sim:(id, ids, sup) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, 90, Math.random() * 1e9 | 0),
   odds:(id, ids, sup, order) => odds(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, order || S.order), skip:ms => { SKEW += ms; tick(); },
-  send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render, marks, marksEarned, chartOpen, chartNodes:CHART_NODES, maxParties, stars:starsOf, starsAll, board:() => S.board, claim:claimBounty, bountyText };
+  send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render, marks, marksEarned, chartOpen, chartNodes:CHART_NODES, maxParties, stars:starsOf, starsAll, board:() => S.board, claim:claimBounty, bountyText, deep:n => deepTile(n).id, tile:id => TM[id], deepOpen, kitCost };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
