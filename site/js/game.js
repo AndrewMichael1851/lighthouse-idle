@@ -35,7 +35,7 @@ const foeDmg = d => RUN_RISK.foeDmg * RUN_RISK.dmgGrow ** (d - 1);
 
 // ---------- state ----------
 const KEY = 'brasswick-save-v2';
-function hero(id, name, cls, quirks, lv = 1, stats, skills) { const r = rng(id * 7919 + 17); return { id, name, cls, lv, xp:0, hp:1, strain:0, quirks:quirks || [], trinkets:[null, null], perks:[], stats:stats || rollStats(cls, r), skills:skills || [rollSkill(cls, r)], out:false }; }
+function hero(id, name, cls, quirks, lv = 1, stats, skills) { const r = rng(id * 7919 + 17); return { id, name, cls, lv, xp:0, hp:1, strain:0, quirks:quirks || [], trinkets:[null, null], perks:[], tree:[], stats:stats || rollStats(cls, r), skills:skills || [rollSkill(cls, r)], out:false }; }
 // A hero's stats: rolled once, leaning toward the class.
 function rollStats(cls, r) { const [a, b] = STAT_RULES.roll, lean = STAT_LEAN[cls] || {}; return Object.fromEntries(Object.keys(STATS).map(k => [k, Math.min(STAT_RULES.max, a + Math.floor(r() * (b - a + 1)) + (lean[k] || 0))])); }
 const classSkills = cls => Object.keys(SKILLS).filter(k => SKILLS[k].cls === cls);
@@ -56,7 +56,7 @@ function fresh() {
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || S.v !== 2) S = fresh();
-else { const f = fresh(); for (const k in f) if (S[k] === undefined) S[k] = f[k]; for (const x of BUILDINGS) if (!S.b[x.id]) S.b[x.id] = f.b[x.id]; for (const h of S.heroes) { if (!h.trinkets) h.trinkets = [null, null]; if (!h.perks) h.perks = []; const r = rng(h.id * 7919 + 17); if (!h.stats) h.stats = (h.id <= 4 && START_STATS[h.id]) ? { ...START_STATS[h.id] } : rollStats(h.cls, r); if (!h.skills) h.skills = [rollSkill(h.cls, r)]; } }
+else { const f = fresh(); for (const k in f) if (S[k] === undefined) S[k] = f[k]; for (const x of BUILDINGS) if (!S.b[x.id]) S.b[x.id] = f.b[x.id]; for (const h of S.heroes) { if (!h.trinkets) h.trinkets = [null, null]; if (!h.perks) h.perks = []; if (!h.tree) h.tree = []; const r = rng(h.id * 7919 + 17); if (!h.stats) h.stats = (h.id <= 4 && START_STATS[h.id]) ? { ...START_STATS[h.id] } : rollStats(h.cls, r); if (!h.skills) h.skills = [rollSkill(h.cls, r)]; } }
 function save() { S.last = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 const have = id => S.res[id] || 0;
@@ -186,15 +186,23 @@ function recover(ms) {
 
 // ---------- heroes ----------
 // Quirks and trinkets share effect keys, so every modifier reads both.
-const perkOf = (h, i) => h.perks && h.perks[i] != null && PERKS[h.cls] && PERKS[h.cls][i] ? PERKS[h.cls][i][h.perks[i]] : null;
-const qOf = h => [...h.quirks.map(q => QUIRKS[q]), ...(h.trinkets || []).map(t => t && TRINKETS[t]), ...PERK_LEVELS.map((_, i) => perkOf(h, i)), ...(h.skills || []).map(k => SKILLS[k]), statFx(h)].filter(Boolean);
+const qOf = h => [...h.quirks.map(q => QUIRKS[q]), ...(h.trinkets || []).map(t => t && TRINKETS[t]), ...treeFx(h), ...heroSkills(h).map(k => SKILLS[k]), statFx(h)].filter(Boolean);
+// Skill trees: nodes per class, built from TREES. h.tree holds the ids bought (branch id + rank).
+const treeNodes = cls => (TREES[cls] || []).flatMap(b => TREE.costs.map((cost, i) => ({ id:b.id + (i + 1), branch:b, rank:i + 1, cost, prev:i ? b.id + i : null, top:i === TREE.costs.length - 1 })));
+const treeHas = (h, id) => (h.tree || []).includes(id);
+const treeTops = h => treeNodes(h.cls).filter(n => n.top && treeHas(h, n.id));
+// Every skill a hero has: rolled and chosen ones, plus those taught by a finished branch.
+const heroSkills = h => [...new Set([...(h.skills || []), ...treeTops(h).map(n => n.branch.skill).filter(k => SKILLS[k])])];
+const treeFx = h => treeNodes(h.cls).filter(n => treeHas(h, n.id)).map(n => n.top ? ((h.skills || []).includes(n.branch.skill) ? n.branch.alt : null) : n.branch.fx);
+const treePoints = h => Math.floor(h.lv / TREE.every) - treeNodes(h.cls).filter(n => treeHas(h, n.id)).reduce((m, n) => m + n.cost, 0);
+const treeOpen = (h, n) => !treeHas(h, n.id) && (!n.prev || treeHas(h, n.prev));
+const treeDue = h => treeNodes(h.cls).some(n => treeOpen(h, n) && n.cost <= treePoints(h));
 // Stats with level growth: the main lean stat rises every STAT_RULES.every levels.
 const mainStat = cls => Object.keys(STAT_LEAN[cls] || { brawn:1 })[0];
 const statOf = (h, k) => Math.min(STAT_RULES.max, ((h.stats || {})[k] || 5) + (k === mainStat(h.cls) ? Math.floor(h.lv / STAT_RULES.every) : 0));
 const statFx = h => { const b = statOf(h, 'brawn') - 5, w = statOf(h, 'wits') - 5, n = statOf(h, 'nerve') - 5; return { atk:b * STAT_RULES.brawn, hp:b * STAT_RULES.brawn, loot:w * STAT_RULES.loot, strain:-n * STAT_RULES.nerve }; };
-const skillDue = h => h.lv >= SKILL_SECOND && (h.skills || []).length < 2 && classSkills(h.cls).length > 1;
+const skillDue = h => h.lv >= SKILL_SECOND && (h.skills || []).length < 2 && classSkills(h.cls).some(k => !heroSkills(h).includes(k));
 // Perk tiers this hero has reached but not chosen yet.
-const perkDue = h => PERK_LEVELS.filter((lv, i) => h.lv >= lv && (h.perks || [])[i] == null && PERKS[h.cls]).length;
 function qMod(h, key, type) { let m = 0; for (const q of qOf(h)) if (q[key] && (!q.where || q.where.includes(type))) m += q[key]; return m; }
 function partyMod(hs, key, type) { let m = 0; for (const h of hs) for (const q of qOf(h)) if (q.party && q[key] && (!q.where || q.where.includes(type))) m += q[key]; return m; }
 const lvMult = h => 1.09 ** (h.lv - 1);
@@ -255,9 +263,9 @@ function simRun(tile, ids, sup, order, seed) {
   const oilUse = Math.max(0.2, 1 - (roles.includes('lamplighter') ? 0.3 : 0) + partyMod(hs.map(x => x.h), 'oil', tile.type) - projFx('oil') - hs.reduce((s, x) => s + (statOf(x.h, 'wits') - 5) * STAT_RULES.oil, 0)) * (1 + OIL_DEPTH * (d - 1));
   const warden = roles.includes('warden') ? 0.85 : 1;
   // skills: party totals for the run triggers, plus who has which
-  const SK = {}; for (const x of hs) for (const id of x.h.skills || []) { const s = SKILLS[id]; if (s) for (const [kk, v] of Object.entries(s)) if (typeof v === 'number') SK[kk] = (SK[kk] || 0) + v; }
-  const has = (x, id) => (x.h.skills || []).includes(id), fn = x => x.h.name.split(' ')[0];
-  const who = key => hs.find(x => !x.down && (x.h.skills || []).some(id => SKILLS[id] && SKILLS[id][key]));
+  const SK = {}; for (const x of hs) for (const id of heroSkills(x.h)) { const s = SKILLS[id]; if (s) for (const [kk, v] of Object.entries(s)) if (typeof v === 'number') SK[kk] = (SK[kk] || 0) + v; }
+  const has = (x, id) => heroSkills(x.h).includes(id), fn = x => x.h.name.split(' ')[0];
+  const who = key => hs.find(x => !x.down && heroSkills(x.h).some(id => SKILLS[id] && SKILLS[id][key]));
   let flares = SK.flare || 0, powder = SK.powder || 0, holds = SK.hold || 0, calms = SK.calm ? 1 : 0, dredge = SK.dredge || 0;
   const knock = (x, lines) => { if (holds > 0 && who('hold')) { holds--; x.hp = 1; lines.push(['good', `${fn(who('hold'))} held the line. ${fn(x)} stayed on their feet.`]); return false; } x.hp = 0; x.down = true; return true; };
   const wits = Math.max(...hs.map(x => statOf(x.h, 'wits'))) - 5;
@@ -413,7 +421,7 @@ function collect(run) {
   for (const id of run.ids) {
     const h = heroById(id); if (!h) continue;
     const r = o.heroes[id]; h.out = false; h.strain = r.strain; h.hp = r.hp;
-    if (gainXp(h, r.xp)) ups.push(`${h.name} reached level ${h.lv}.${skillDue(h) ? ' A second skill is ready to choose on their sheet.' : perkDue(h) ? ' A perk is ready to choose on their sheet.' : ''}`);
+    if (gainXp(h, r.xp)) ups.push(`${h.name} reached level ${h.lv}.${skillDue(h) ? ' A second skill is ready to choose on their sheet.' : treeDue(h) ? ' A skill tree point is ready to spend on their sheet.' : ''}`);
     if (o.quirks[id] && !h.quirks.includes(o.quirks[id])) h.quirks.push(o.quirks[id]);
   }
   if (o.trinket && TRINKETS[o.trinket]) chestAdd(o.trinket);
@@ -711,13 +719,13 @@ function pMap() {
 }
 const wearing = h => (h.trinkets || []).filter(Boolean);
 function heroRow(h, extra = '') {
-  const status = h.out ? '<span class="bw-tag ok">Out</span>' : skillDue(h) ? '<span class="bw-tag ok">Skill ready</span>' : perkDue(h) ? '<span class="bw-tag ok">Perk ready</span>' : h.strain >= 75 ? '<span class="bw-tag">Shaken</span>' : h.bed ? `<span class="bw-tag ok">${h.bed === 'chapel' ? 'At prayer' : 'Resting'}</span>` : '';
+  const status = h.out ? '<span class="bw-tag ok">Out</span>' : skillDue(h) ? '<span class="bw-tag ok">Skill ready</span>' : treeDue(h) ? '<span class="bw-tag ok">Point to spend</span>' : h.strain >= 75 ? '<span class="bw-tag">Shaken</span>' : h.bed ? `<span class="bw-tag ok">${h.bed === 'chapel' ? 'At prayer' : 'Resting'}</span>` : '';
   return `<button class="bw-panel bw-hero herobtn" data-hero="${h.id}" ${extra}>${portrait(h)}<div class="bw-hero-body"><div class="bw-hero-name"><b>${esc(h.name)}</b><span>${CLASSES[h.cls].name} ${h.lv}</span>${status}</div>
     ${bar(h.strain, strainCls(h.strain), `${h.name} strain`)}<div class="bw-meta"><span>${strainWord(h.strain)} ${Math.round(h.strain)}${h.hp < 0.99 ? ` · health ${Math.round(h.hp * 100)}%` : ''}</span><span class="q">${h.quirks.map(q => `<i class="${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</i>`).join(', ')}</span></div><div class="bw-meta"><span>${statLine(h)}</span><span>${esc(skillNames(h))}</span></div>${wearing(h).length ? `<div class="bw-meta"><span>Wears ${wearing(h).map(t => esc(TRINKETS[t].name)).join(', ')}</span></div>` : ''}</div></button>`;
 }
 // Stats and skills in one short line, for rows and recruit cards.
 const statLine = h => Object.keys(STATS).map(k => `${STATS[k].short} <b>${h.lv != null && h.cls ? statOf(h, k) : (h.stats || {})[k] || 5}</b>`).join(' · ');
-const skillNames = h => (h.skills || []).map(k => SKILLS[k] ? SKILLS[k].name : '').filter(Boolean).join(', ');
+const skillNames = h => (h.cls && h.lv != null ? heroSkills(h) : h.skills || []).map(k => SKILLS[k] ? SKILLS[k].name : '').filter(Boolean).join(', ');
 function pParty() {
   const bd = beds().length;
   let html = heading(`Roster · ${S.heroes.length} of ${rosterCap()}`) + `<p class="small dim">${bd} ${bd === 1 ? 'bed' : 'beds'} in town. The most strained heroes rest in them first and recover faster.</p>`;
@@ -912,7 +920,7 @@ function heroSheet(h) {
     <button class="help" data-help="strain">${strainWord(h.strain)}. What is strain?</button>
     <p class="small">Attack ${atk(h).toFixed(1)} · health ${Math.round(maxHp(h))}${h.hp < 0.99 ? ` (${Math.round(h.hp * 100)}%)` : ''} · power ${power(h)}</p>`;
   s += h.quirks.length ? `<ul class="qlist">${h.quirks.map(q => { const Q = QUIRKS[q]; return `<li><span class="bw-chip ${Q.good ? 'good' : 'bad'}">${esc(Q.name)}</span><span class="small dim">${quirkText(Q)}</span>${!Q.good && S.b.chapel.lv ? `<button class="bw-btn" data-cure="${h.id}:${q}" ${have('relic') >= 1 && !h.out ? '' : 'disabled'}>Lift (1 relic)</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="small dim">No quirks yet. The fog will give them some.</p>';
-  s += statPanel(h) + skillPanel(h) + perkPanel(h) + trinketSlots(h);
+  s += statPanel(h) + skillPanel(h) + treePanel(h) + trinketSlots(h);
   if (!h.out && S.heroes.length > 1) s += `<button class="bw-btn wide" data-dismiss="${h.id}">Let ${esc(h.name.split(' ')[0])} go</button>`;
   return s;
 }
@@ -923,7 +931,7 @@ function statPanel(h) {
 }
 // Skills: one rolled at hire, a second chosen at SKILL_SECOND from the rest of the class's pool.
 function skillPanel(h) {
-  const own = (h.skills || []).filter(k => SKILLS[k]);
+  const own = heroSkills(h).filter(k => SKILLS[k]);
   let s = heading('Skills') + `<ul class="qlist">${own.map(k => `<li><span class="bw-chip good">${esc(SKILLS[k].name)}</span><span class="small dim">${esc(SKILLS[k].text)}</span></li>`).join('')}</ul>`;
   if (skillDue(h) && !h.out) s += `<div class="perk due"><span class="bw-label">Level ${SKILL_SECOND} · choose a second skill</span>${classSkills(h.cls).filter(k => !own.includes(k)).map(k => `<div class="row between perkopt"><span class="small"><span class="bw-chip">${esc(SKILLS[k].name)}</span> ${esc(SKILLS[k].text)}</span><button class="bw-btn primary" data-skill="${h.id}:${k}">Choose</button></div>`).join('')}</div>`;
   else if (own.length < 2) s += `<p class="small dim">A second skill at level ${SKILL_SECOND}.</p>`;
@@ -937,18 +945,20 @@ function quirkText(Q) {
 }
 const RANKS = ['', 'Common', 'Rare', 'Storied'];
 const trinketChip = id => `<span class="bw-chip bw-rank-${TRINKETS[id].rank}">${esc(TRINKETS[id].name)}</span>`;
-// Perk choices on the hero sheet: one of two per tier, picked once reached, switchable at home for coins.
-function perkPanel(h) {
-  const tiers = PERKS[h.cls]; if (!tiers) return '';
-  let s = heading('Perks');
-  PERK_LEVELS.forEach((lv, i) => {
-    const pick = (h.perks || [])[i], reached = h.lv >= lv, cost = PERK_RETHINK * h.lv;
-    s += `<div class="perk${reached && pick == null ? ' due' : ''}"><span class="bw-label">Level ${lv}${reached ? (pick == null ? ' · choose one' : '') : ' · not yet'}</span>`;
-    s += tiers[i].map((P, c) => {
-      const on = pick === c, btn = !reached || h.out ? '' : pick == null ? `<button class="bw-btn primary" data-perk="${h.id}:${i}:${c}">Choose</button>` : on ? '' : `<button class="bw-btn" data-perk="${h.id}:${i}:${c}" ${have('coins') >= cost ? '' : 'disabled'}>Switch ${fmt(cost)}</button>`;
-      return `<div class="row between perkopt${on ? ' on' : ''}${pick != null && !on ? ' off' : ''}"><span class="small"><span class="bw-chip ${on ? 'good' : ''}">${esc(P.name)}</span> ${quirkText(P)}</span>${btn}</div>`;
+// The hero's skill tree: three branches bought in order with points from levels, reset at home for coins.
+function treePanel(h) {
+  const nodes = treeNodes(h.cls); if (!nodes.length) return '';
+  const pts = treePoints(h), spent = nodes.some(n => treeHas(h, n.id)), cost = TREE.reset * h.lv;
+  let s = heading(`Skill tree · ${pts} ${pts === 1 ? 'point' : 'points'}`) + `<p class="small dim">A point every ${TREE.every} levels. Each branch is bought in order, and its last step teaches a skill.</p>`;
+  for (const b of TREES[h.cls]) {
+    s += `<div class="perk"><span class="bw-label">${esc(b.name)} · ${esc(b.blurb)}</span>` + nodes.filter(n => n.branch === b).map(n => {
+      const own = treeHas(h, n.id), open = treeOpen(h, n), knows = n.top && (h.skills || []).includes(b.skill);
+      const text = n.top ? (knows ? `Already knows ${SKILLS[b.skill].name}: ${quirkText(b.alt)} instead.` : `Learns ${SKILLS[b.skill].name}. ${SKILLS[b.skill].text}`) : quirkText(b.fx);
+      const btn = own ? '<span class="bw-tag ok">Learned</span>' : open && !h.out ? `<button class="bw-btn${n.cost <= pts ? ' primary' : ''}" data-tree="${h.id}:${n.id}" ${n.cost <= pts ? '' : 'disabled'}>${n.cost} pt</button>` : `<span class="bw-label">${n.cost} pt</span>`;
+      return `<div class="row between perkopt${own ? ' on' : !open ? ' off' : ''}"><span class="small"><span class="bw-chip${own ? ' good' : ''}">${esc(n.top ? SKILLS[b.skill].name : `${b.name} ${stageName(n.rank)}`)}</span> ${esc(text)}</span>${btn}</div>`;
     }).join('') + '</div>';
-  });
+  }
+  if (spent && !h.out) s += `<button class="bw-btn wide" data-treereset="${h.id}" ${have('coins') >= cost ? '' : 'disabled'}>Reset the tree · ${fmt(cost)} coins</button>`;
   return s;
 }
 function trinketSlots(h) {
@@ -1073,7 +1083,7 @@ function render() {
   $('#nav [data-nav="map"]').classList.toggle('ping', back > 0 || ready || chartReady());
   const town = BUILDINGS.some(b => unlocked(b) && !S.b[b.id].lv && canPay(buildCost(b.id)));
   $('#nav [data-nav="town"]').classList.toggle('ping', idle() > 0 || town);
-  const gift = (Object.keys(S.chest).length > 0 && S.heroes.some(h => !h.out && h.trinkets.includes(null))) || S.heroes.some(h => !h.out && (perkDue(h) || skillDue(h)));
+  const gift = (Object.keys(S.chest).length > 0 && S.heroes.some(h => !h.out && h.trinkets.includes(null))) || S.heroes.some(h => !h.out && (treeDue(h) || skillDue(h)));
   $('#nav [data-nav="party"]').classList.toggle('ping', gift || (S.recruits.length > 0 && S.heroes.length < rosterCap() && have('coins') >= recruitCost()));
   $('#nav [data-nav="lamp"]').classList.toggle('ping', !!(LAMP[S.lamp + 1] && canPay(LAMP[S.lamp + 1].cost)) || !!S.storm.sim);
   $('#next').innerHTML = nextUp();
@@ -1136,14 +1146,9 @@ document.addEventListener('click', e => {
   else if (d.jump) { S.fold[d.jump] = false; render(); const el = document.getElementById('sec-' + d.jump), bar = main.querySelector('.bw-jump'); if (el) main.scrollTo({ top:el.offsetTop - main.offsetTop - (bar ? bar.offsetHeight : 0) - 8, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
   else if (d.help) { openSheet({ k:'help', id:d.help, back:U.sheet }); return; }
   else if (d.node) { const n = CHART_NODES.find(x => x.id === d.node); if (n && chartOpen(n) && n.cost <= marks()) { S.chart[n.id] = true; toast(`Marked on the chart: ${n.name}`); flashAt(); save(); renderSheet(); } }
-  else if (d.skill) { const [id, k] = d.skill.split(':'), h = heroById(+id); if (h && skillDue(h) && !h.out && SKILLS[k] && SKILLS[k].cls === h.cls && !h.skills.includes(k)) { h.skills.push(k); toast(`${h.name} learned ${SKILLS[k].name}`); save(); renderSheet(); } }
-  else if (d.perk) {
-    const [id, i, c] = d.perk.split(':').map(Number), h = heroById(id);
-    if (h && !h.out && h.lv >= PERK_LEVELS[i] && h.perks[i] !== c) {
-      const cost = h.perks[i] == null ? 0 : PERK_RETHINK * h.lv;
-      if (have('coins') >= cost) { add('coins', -cost); h.perks[i] = c; toast(`${h.name.split(' ')[0]} took ${PERKS[h.cls][i][c].name}`); flashAt(); save(); renderSheet(); }
-    }
-  }
+  else if (d.skill) { const [id, k] = d.skill.split(':'), h = heroById(+id); if (h && skillDue(h) && !h.out && SKILLS[k] && SKILLS[k].cls === h.cls && !heroSkills(h).includes(k)) { h.skills.push(k); toast(`${h.name} learned ${SKILLS[k].name}`); save(); renderSheet(); } }
+  else if (d.tree) { const [id, nid] = d.tree.split(':'), h = heroById(+id), n = h && treeNodes(h.cls).find(x => x.id === nid); if (h && n && !h.out && treeOpen(h, n) && n.cost <= treePoints(h)) { h.tree = [...(h.tree || []), n.id]; toast(n.top ? `${h.name.split(' ')[0]} learned ${SKILLS[n.branch.skill].name}` : `${h.name.split(' ')[0]}: ${n.branch.name} ${stageName(n.rank)}`); flashAt(); save(); renderSheet(); } }
+  else if (d.treereset) { const h = heroById(+d.treereset), c = h && TREE.reset * h.lv; if (h && !h.out && have('coins') >= c && confirmOnce(b, 'Tap again to reset')) { add('coins', -c); h.tree = []; toast(`${h.name.split(' ')[0]}'s tree is reset`); save(); renderSheet(); } else return; }
   else if (d.unequip) { const [id, i] = d.unequip.split(':'), h = heroById(+id); if (h && !h.out && h.trinkets[+i]) { chestAdd(h.trinkets[+i]); h.trinkets[+i] = null; save(); renderSheet(); } }
   else if (d.sellt) { const t = TRINKETS[d.sellt]; if (t && S.chest[d.sellt] && (t.rank < 3 || S.chest[d.sellt] > 1 || confirmOnce(b, 'Tap again to sell it'))) { chestAdd(d.sellt, -1); add('coins', t.val); toast(`Sold the ${t.name.toLowerCase()} for ${fmt(t.val)} coins`); save(); } else return; }
   else if (d.hire) { const r = S.recruits[+d.hire], c = recruitCost(); if (r && have('coins') >= c && S.heroes.length < rosterCap()) { add('coins', -c); S.heroes.push(hero(S.nextId++, r.name, r.cls, r.quirks, r.lv, r.stats, r.skills)); S.recruits.splice(+d.hire, 1); toast(`${r.name} signed on`); save(); } }
@@ -1233,7 +1238,7 @@ requestAnimationFrame(frame);
 // Debug and test hooks (see CLAUDE.md): read state, roll a run, and move the clock forward.
 window.__bw = { S:() => S, sim:(id, ids, sup) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, 90, Math.random() * 1e9 | 0),
   odds:(id, ids, sup, order) => odds(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, order || S.order), skip:ms => { SKEW += ms; tick(); },
-  send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render, marks, marksEarned, chartOpen, chartNodes:CHART_NODES, maxParties };
+  send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render, marks, marksEarned, treeNodes, treeOpen, treePoints, chartOpen, chartNodes:CHART_NODES, maxParties };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
