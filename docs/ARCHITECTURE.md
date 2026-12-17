@@ -53,6 +53,8 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 
 Mastery stars are not stored: `starsOf(tileId)` counts them from `cleared`, and `chartFx(key)` adds reached milestones (`mileFx`) to the Keeper's chart bonuses. Runs also store their `order` so Bold bounties can check it.
 
+`deep` holds the Deep fog: `best` (deepest depth cleared), `kit` (deep kit level), `pick` (the depth on the stepper) and `clears`. `deepTile(n)` makes the tile for depth n on demand (id `deep_n`, with `deep`, a fixed room time `rt` and maybe a `boss`) and keeps it in `TM`, so the planner, `simRun`, reports and the run panel need no special case. Depth tiles are never in `TILES` or `S.cleared`; `collect` records them in `S.deep` and never lights a beacon for them. `firstClear(t)` covers both kinds of tile. The deep kit divides foe health and damage in the deep.
+
 `fresh()` defines every field. Loading merges a save over `fresh()`, so new fields get defaults.
 
 ## The loop
@@ -126,5 +128,6 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 | `__bw.odds(tileId, heroIds, supplies?, order?)` | The planner's odds |
 | `__bw.marks()`, `marksEarned()`, `chartOpen(node)`, `chartNodes`, `maxParties()` | The Keeper's chart, for the bot |
 | `__bw.stars(tileId)`, `starsAll()`, `board()`, `claim(id)`, `bountyText(b)` | Tile mastery and the bounty board, for the bot |
+| `__bw.deep(n)`, `tile(id)`, `deepOpen()`, `kitCost()` | The Deep fog, for the bot |
 | `__bw.skip(ms)` | Moves the game clock forward, as if you were away |
 | `__bw.send`, `__bw.collect`, `__bw.openTile`, `__bw.buildCost`, `__bw.recruitCost`, `__bw.render` | Engine functions for scripts |

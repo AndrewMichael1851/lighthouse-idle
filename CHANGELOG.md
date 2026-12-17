@@ -4,6 +4,7 @@ What changed in each release, newest first. Add a line under **Unreleased** in t
 
 ## Unreleased
 
+- **The Deep fog.** Clearing the Heart of the Fog opens endless depths below it on the Map. Pick a depth with the stepper. Each one is a little deeper and harder, a guardian waits at every fifth, and runs stay about 3 to 5 hours however deep you go. First clears pay extra fog essence and a relic at each guardian, and the panel keeps your deepest depth as a record. The **deep kit** makes keepers 10% stronger in the deep per level, and it's where late coins, brass, glass and oil can go. Four new log entries come with it.
 - **Tile mastery.** Every clear of a tile earns toward five stars (at 1, 3, 6, 10 and 15 clears). Each star gives that tile 8% more loot and 4% less strain, and five stars make runs there 20% quicker. Stars show as pips on the chart. Stars across the chart reach nine lasting milestones, from more experience to stronger heroes. A Tile mastery panel under the chart shows the next one. Old saves get their stars at once from past clears.
 - **Bounty board.** Once 3 tiles are charted, the Map posts up to 3 bounties, such as "Clear cove tiles twice", "Bring home 40 stone" or "Clear a tile of danger 6 or more on Bold orders". They pay coins, fog essence, sometimes a relic or a trinket. A new one goes up every 3 hours and each stays 12; nothing is lost when one comes down. Reports say which bounties a run moved along.
 - Three new keeper's log entries after the Heart of the Fog.

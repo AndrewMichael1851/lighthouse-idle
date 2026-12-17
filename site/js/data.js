@@ -435,7 +435,24 @@ const GOALS = [
   { id:'star3',     text:'Raise any tile to three mastery stars',      reward:{ essence:10 } },
   { id:'bounty5',   text:'Claim 5 bounties from the board',            reward:{ relic:2 } },
   { id:'stars50',   text:'Earn 50 mastery stars across the chart',     reward:{ relic:4, essence:30 } },
+  { id:'deep1',     text:'Go down into the Deep fog and clear depth 1', reward:{ essence:20 } },
+  { id:'deepkit',   text:'Buy a deep kit',                             reward:{ glass:40 } },
+  { id:'deep5',     text:'Bring down the guardian of depth 5',         reward:{ relic:6 } },
+  { id:'deep10',    text:'Reach depth 10 of the Deep fog',             reward:{ relic:10, essence:60 } },
 ];
+
+// The Deep fog: endless depths past the Heart of the Fog, opened by clearing it. Depth n is danger d0 + n × dStep (half a step a depth)
+// with rooms + floor(n / roomsEvery) rooms (at most roomsMax), each `room` seconds long, so runs stay a few hours
+// however deep. Every `bossEvery` depths a guardian waits (names cycle). The type cycles too, for its loot.
+// First clear of a depth: essence × n essence and coins, and a relic at each guardian. The deep kit is the late
+// sink for coins and stores: each level makes keepers `per` stronger in the deep only. Coins cost `grow` times more
+// each level, the stores (`mats`) only `matGrow` times more, so they stay under the store caps for longer.
+const DEEP = {
+  opens:'fog_heart', d0:13, dStep:0.5, rooms:6, roomsEvery:5, roomsMax:10, room:30 * 60, bossEvery:5, essence:4,
+  types:['wreck', 'cave', 'ruin', 'marsh', 'chapel', 'cove', 'cliff', 'shore'],
+  guardians:['the Lantern Eater', 'Old Mother Brine', 'the Grey Choir', 'the Hollow Captain', 'the Thing Below the Bell', 'the Pale Tide'],
+  kit:{ name:'Deep kit', per:0.1, grow:1.3, base:{ coins:20000 }, matGrow:1.15, mats:{ brass:60, glass:40, oil:100 } },
+};
 
 // Tile mastery. Every clear of a tile counts toward its stars: stars[i] is the clears needed for star i + 1,
 // so the first clear is star I. Each star on a tile: loot there +loot, strain taken there −strain.

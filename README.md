@@ -30,9 +30,11 @@ To install on an iPhone: open the link in Safari, tap Share, then Add to Home Sc
 | 4 | Town: 13 buildings, villagers as workers, production chains (fish to oil and rations, ore to brass, stone to glass, herbs to tonics), selling to the trader | ✅ |
 | 5 | Beacons: 3 guardian tiles that push the fog back for good and let more parties out at once | ✅ |
 | 6 | Storm nights every 36 hours once they start: waves at the sea wall, defended by cannons, the lamp and the heroes at home | ✅ |
-| 7 | Keeper's log: 16 goals that teach the game and pay out | ✅ |
+| 7 | Keeper's log: 23 goals that teach the game and pay out | ✅ |
 | 8 | Offline progress up to 24 hours with a welcome back sheet | ✅ |
 | 9 | Animated flat scene (beam, fog, rain, lightning, beacons, storm foes) in the Brass and soot look; installable offline PWA; save codes | ✅ |
+| 10 | Tile mastery (five stars per tile, nine chart-wide milestones) and a bounty board of timed goals | ✅ |
+| 11 | The Deep fog: endless depths past the Heart of the Fog, a depth record and the deep kit | ✅ |
 
 Ideas for later are in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md#roadmap).
 

@@ -12,8 +12,8 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART, TREE, TREES };', ctx, { filename: 'site/js/data.js' })
-const { MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART, TREE, TREES } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { DEEP, MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART, TREE, TREES };', ctx, { filename: 'site/js/data.js' })
+const { DEEP, MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART, TREE, TREES } = ctx.__t
 
 const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
 const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
@@ -154,7 +154,13 @@ for (const k of ['type', 'tile', 'bring', 'deep', 'bold', 'calm']) if (!BOUNTIES
 for (const [k, b] of Object.entries(BOUNTIES)) { if (!b.text || !b.tip || !(b.pay > 0) || !(b.n[0] >= 1 && b.n[1] >= b.n[0])) bad(`BOUNTIES.${k}: needs text, tip, pay and an n range`) }
 for (const f of ['slots', 'first', 'every', 'lasts', 'opens', 'coins', 'grow']) if (!(BOUNTY[f] > 0)) bad(`BOUNTY.${f} must be above 0`)
 if (BOUNTY.first > BOUNTY.slots) bad('BOUNTY.first is more than the board holds')
-for (const id of ['star3', 'bounty5', 'stars50']) if (!GOALS.some(g => g.id === id)) bad(`GOALS: the engine checks "${id}"`)
+// The Deep fog: opens on a real tile, cycles real types, and every number is positive.
+if (!tileIds.has(DEEP.opens)) bad(`DEEP.opens: unknown tile "${DEEP.opens}"`)
+for (const t of DEEP.types) if (!TYPES[t]) bad(`DEEP.types: unknown type "${t}"`)
+for (const f of ['d0', 'dStep', 'rooms', 'roomsEvery', 'roomsMax', 'room', 'bossEvery', 'essence']) if (!(DEEP[f] > 0)) bad(`DEEP.${f} must be above 0`)
+if (!DEEP.guardians.length || !(DEEP.kit.per > 0 && DEEP.kit.grow > 1 && DEEP.kit.matGrow > 1)) bad('DEEP: needs guardians and a kit that grows')
+costs(DEEP.kit.base, 'DEEP.kit base'); costs(DEEP.kit.mats, 'DEEP.kit mats')
+for (const id of ['star3', 'bounty5', 'stars50', 'deep1', 'deepkit', 'deep5', 'deep10']) if (!GOALS.some(g => g.id === id)) bad(`GOALS: the engine checks "${id}"`)
 
 if (problems.length) {
   console.error(`Content check found ${problems.length} problem${problems.length > 1 ? 's' : ''}:\n  ` + problems.join('\n  '))
