@@ -188,6 +188,15 @@
 .bw-watch-sup small { font-weight: normal; color: var(--c-text-dim); }
 .bw-watch-log { max-height: 240px; overflow-y: auto; }
 
+/* Tip: the "what is this" popup. Anything with data-tip opens it; it sits above sheets, near the bottom where a thumb is. */
+.bw-tip { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; padding: var(--s-4) var(--s-4) calc(var(--s-6) + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--c-void) 55%, transparent); }
+.bw-tip[hidden] { display: none; }
+.bw-tip-card { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--s-2); border-color: var(--c-brass); animation: bw-rise var(--dur-ui) var(--ease-ui); }
+.bw-tip-name { font-family: var(--f-display); font-size: var(--t-lg); color: var(--c-brass); }
+.bw-tip-card p { margin: 0; }
+[data-tip] { cursor: pointer; }
+u[data-tip] { text-decoration: underline dotted var(--c-text-dim); text-underline-offset: 3px; }
+
 /* Ambient motion. Use these classes; never write new keyframes in a screen's own CSS. */
 .bw-flicker { animation: bw-flicker var(--dur-flicker) steps(1) infinite; }
 .bw-pulse { animation: bw-pulse var(--dur-pulse) var(--ease-sway) infinite; }
@@ -220,7 +229,7 @@
   .bw-flicker, .bw-pulse, .bw-bob, .bw-step, .bw-sweep, .bw-drift, .bw-rain, .bw-flash, .bw-scroll, .bw-glint, .bw-bar.danger > i, .bw-bar-flow > i, .bw-ledger li { animation: none; }
   .bw-float, .bw-stage-float { animation: none; opacity: .9; }
   .bw-stage-walk .bw-stage-arches, .bw-stage-walk .bw-stage-fig .bw-stage-sprite, .bw-stage-bark { animation: none; }
-  .bw-watch-fire { animation: none; }
+  .bw-watch-fire, .bw-tip-card { animation: none; }
   .bw-stage-fig, .bw-stage-sprite, .bw-sil-rim, .bw-stage-dark, .bw-stage-glow, .bw-stage-bar.on { transition: none; }
   .bw-btn, .bw-bar > i { transition: none; }
 }

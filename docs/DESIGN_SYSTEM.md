@@ -135,6 +135,7 @@ All live in `components.css`, are shown in the style guide, and start with `bw-`
 | Hero row | `.bw-hero` (+ `.bw-panel`) | Roster and party lists |
 | Run scene | `.bw-stage` with `.bw-stage-fig`, `.bw-sil-*`, `.bw-stage-cap`, `.bw-stage-party`, `.bw-stage-float`, `.bw-stage-bark`, `.bw-stage-tag`, `.bw-stage-foe` | A run played as a shadow-play scene: on each run card and in the replay sheet. The caption says in words what the picture shows, so it reads with motion off |
 | Watch screen | `.bw-watch` with `.bw-watch-rooms` (`.bw-watch-room` + `.on` / `.dim`), `.bw-watch-foe`, `.bw-watch-party` > `.bw-watch-hero` (+ `.bw-hit` / `.bw-down`), `.bw-watch-strain` with `.bw-bar-mark`, `.bw-watch-skills`, `.bw-watch-sup`, `.bw-watch-log` | The full-screen view of a live run or a replay. Rooms not yet reached stay dashed and blank; a skill chip is dim until it fires, lit (`.good`) on the beat it fires, then counts its uses. `.bw-bar-mark` is a thin red line on a bar for a threshold, such as the turn-back strain |
+| Tip | `#tip.bw-tip` > `.bw-tip-card` with `.bw-tip-name`; open it with `data-tip="kind:id"` on any chip or word (`tipAt()` in game.js) | The "what is this" popup: tap a skill, quirk, trinket, class, supply, room, order or tag to read what it does. Sits above sheets near the bottom. Tappable words inside a line get a dotted underline (`u[data-tip]`). A skill in the planner also offers "Take it on runs" |
 | Log | `.bw-log` | Expedition and night reports |
 | Bottom nav | `.bw-nav`, `.bw-icon` | Four tabs: Map, Party, Town, Lamp. Active tab has `aria-current="page"` |
 
@@ -159,6 +160,8 @@ These are the rules for making it fun and rewarding, drawn from idle game practi
 - **Choices with trade-offs, not traps.** Every choice (who to send, what to pack, which route) should have at least two reasonable answers. Show the odds or the expected result before the player commits.
 - **Confirm only what can't be undone.** Selling a rare item or dismissing a hero asks once. Everything else just happens.
 - **Offline is first-class.** Anything that runs while the game is open also runs while it's closed, up to the offline cap, computed when the player returns.
+
+- **Every named thing explains itself.** A chip or term the player might not know (a skill, quirk, trinket, class, supply, room kind, order, or a tag like Down or Shaken) opens the tip popup when tapped. Don't rely on `title` tooltips: phones have no hover.
 
 ## Words and tone
 

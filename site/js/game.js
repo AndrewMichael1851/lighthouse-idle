@@ -238,6 +238,8 @@ const atk = (h, type) => CLASSES[h.cls].atk * lvMult(h) * (1 + projFx('power')) 
 const power = h => Math.round(atk(h) * 4 + maxHp(h) / 4);
 const strainWord = s => s >= 75 ? 'Shaken' : s >= 50 ? 'Uneasy' : 'Steady';
 const strainCls = s => s >= 75 ? 'danger' : s >= 50 ? 'warn' : 'ok';
+// Tap to explain: anything with data-tip="kind:id" (or kind:id:heroId) opens a small popup that says what it is.
+const tipAt = (kind, id, extra) => ` data-tip="${kind}:${id}${extra != null ? ':' + extra : ''}" role="button" tabindex="0"`;
 const ready = h => !h.out && h.strain < 75;
 function gainXp(h, x) {
   h.xp += Math.round(x * (1 + qMod(h, 'xp') + projFx('xp')));
@@ -933,6 +935,30 @@ function stageTick(t) {
     } else { const s = stageAt(r, now()); stageDraw(el, r, s.i, s.walk); }
   }
 }
+// The popup's words, from the tables in data.js. A skill tapped in the planner also offers to take it or leave it.
+function tipHtml(key) {
+  const [kind, id, extra] = key.split(':'), head = (name, sub) => `<b class="bw-tip-name">${esc(name)}</b>${sub ? `<span class="bw-label">${esc(sub)}</span>` : ''}`;
+  if (kind === 'skill' && SKILLS[id]) {
+    const k = SKILLS[id], h = extra ? heroById(+extra) : null, on = h && activeSkills(h).includes(id);
+    let t = head(k.name, `${CLASSES[k.cls].name} skill${k.ranks ? ` · ranks ${k.ranks.join(' and ')}` : ''}`) + `<p>${esc(k.text)}</p>`;
+    if (h && !h.out && heroSkills(h).includes(id)) t += `<p class="small dim">${on ? `${esc(h.name.split(' ')[0])} takes this on runs.` : `Left at home. ${esc(h.name.split(' ')[0])} takes ${LOADOUT} skills; taking this one leaves the oldest pick behind.`}</p>${on ? '' : `<button class="bw-btn primary wide" data-load="${h.id}:${id}">Take it on runs</button>`}`;
+    return t;
+  }
+  if (kind === 'quirk' && QUIRKS[id]) { const q = QUIRKS[id]; return head(q.name, q.good ? 'Good quirk' : 'Bad quirk') + `<p>${quirkText(q)}</p>${q.good ? '' : '<p class="small dim">The chapel in town can treat bad quirks.</p>'}`; }
+  if (kind === 'trinket' && TRINKETS[id]) { const t = TRINKETS[id]; return head(t.name, `${RANKS[t.rank]} trinket`) + `<p>${quirkText(t)}</p><p class="small dim"><i>${esc(t.text)}</i></p>`; }
+  if (kind === 'cls' && CLASSES[id]) { const c = CLASSES[id]; return head(c.name, c.reach === 'melee' ? 'Melee' : 'Ranged') + `<p>${esc(c.perk)}</p><p class="small dim">${esc(TIPS[c.reach].text)}</p>`; }
+  if (kind === 'res' && RES[id]) return head(RES[id].name) + `<p>${esc(RES[id].use || '')}</p>`;
+  if (kind === 'room' && ROOM_KINDS[id]) return head(ROOM_KINDS[id].name, 'Room') + `<p>${esc(ROOM_KINDS[id].text)}</p>`;
+  if (kind === 'order' && ORDERS[id]) return head(ORDERS[id].name, 'Orders') + `<p>${esc(ORDERS[id].text)}</p>`;
+  if (kind === 'term' && TIPS[id]) return head(TIPS[id].name) + `<p>${esc(TIPS[id].text)}</p>`;
+  return '';
+}
+function openTip(key) {
+  const html = tipHtml(key), el = $('#tip'); if (!html) return;
+  el.innerHTML = `<div class="bw-tip-card bw-panel" role="dialog" aria-label="What this is">${html}<button class="bw-btn wide" data-tipclose>Got it</button></div>`;
+  el.hidden = false; el.dataset.key = key;
+}
+const closeTip = () => { const el = $('#tip'); if (el && !el.hidden) { el.hidden = true; el.innerHTML = ''; } };
 // The watch screen: the scene plus everything behind it, for a live run or a replay. watchDraw fills it each new frame.
 function watchHtml(r, live) {
   const hs = r.ids.map(heroById).filter(Boolean);
@@ -945,19 +971,19 @@ function watchHtml(r, live) {
 }
 function watchDraw(root, r, F, i) {
   const f = F[i], w = r.o.watch || {}, t = TM[r.tile], live = !root.closest('[data-replaysheet]');
-  const sk = (k, s) => `<span class="bw-chip ${s}">${esc(k)}</span>`;
+  const sk = (k, s, tip) => `<span class="bw-chip ${s}"${tip ? tipAt('term', tip) : ''}>${esc(k)}</span>`;
   // header: room, tide, orders, time
   const tide = w.tide ? (w.tide < 0.9 ? 'Quiet tide' : w.tide > 1.1 ? 'Hungry tide' : 'Usual tide') : '';
-  root.querySelector('.bw-watch-meta').innerHTML = `<span>Room ${f.r} of ${t.rooms}${tide ? ' · ' + tide : ''} · ${esc((ORDERS[r.order] || ORDERS.steady).name)}</span><span>${live && now() < r.end ? timer(r.end, '') + ' left' : f.k === 'end' ? (r.o.done ? 'Cleared' : 'Turned back') : 'Replay'}</span>`;
+  root.querySelector('.bw-watch-meta').innerHTML = `<span>Room ${f.r} of ${t.rooms}${tide ? ` · <u${tipAt('term', 'tide')}>${tide}</u>` : ''} · <u${tipAt('order', r.order || 'steady')}>${esc((ORDERS[r.order] || ORDERS.steady).name)}</u></span><span>${live && now() < r.end ? timer(r.end, '') + ' left' : f.k === 'end' ? (r.o.done ? 'Cleared' : 'Turned back') : 'Replay'}</span>`;
   // room track: rooms reached show their kind, the current one is lit, the rest wait in the fog
   const reached = Math.max(...F.slice(0, i + 1).map(x => x.r));
   root.querySelector('.bw-watch-rooms').innerHTML = Array.from({ length:t.rooms }, (_, n) => {
     const k = w.rooms && w.rooms[n], on = n + 1 === f.r && f.k !== 'end', seen = n + 1 <= reached && k;
-    return `<span class="bw-watch-room${on ? ' on' : ''}${seen ? '' : ' dim'}" title="${seen ? ROOM_KINDS[k].name : 'Not yet seen'}">${seen ? icon(ROOM_KINDS[k].icon) : ''}</span>`;
+    return `<span class="bw-watch-room${on ? ' on' : ''}${seen ? '' : ' dim'}" title="${seen ? ROOM_KINDS[k].name : 'Not yet seen'}"${seen ? tipAt('room', k) : ''}>${seen ? icon(ROOM_KINDS[k].icon) : ''}</span>`;
   }).join('');
   // the foe
   const fo = root.querySelector('.bw-watch-foe');
-  if (f.f) { fo.hidden = false; fo.innerHTML = `<div class="row between"><b>${esc(f.f[0][0].toUpperCase() + f.f[0].slice(1))}</b>${f.f[2] ? sk('Guardian', 'bad') : ''}</div>${bar(f.f[1], 'danger', 'Foe health')}<div class="bw-meta"><span>Health ${f.f[4] != null ? fmt(f.f[4]) : f.f[1] + '%'}</span><span>${f.f[3] ? `Hits for about ${fmt(f.f[3])}` : ''}</span></div>`; }
+  if (f.f) { fo.hidden = false; fo.innerHTML = `<div class="row between"><b>${esc(f.f[0][0].toUpperCase() + f.f[0].slice(1))}</b>${f.f[2] ? sk('Guardian', 'bad', 'guardian') : ''}</div>${bar(f.f[1], 'danger', 'Foe health')}<div class="bw-meta"><span>Health ${f.f[4] != null ? fmt(f.f[4]) : f.f[1] + '%'}</span><span>${f.f[3] ? `Hits for about ${fmt(f.f[3])}` : ''}</span></div>`; }
   else fo.hidden = true;
   // party cards in rank order: health, strain against the turn-back line, loadout lit as it fires
   const fired = {}; F.slice(0, i + 1).forEach(x => { if (x.s && x.a) fired[x.a + ':' + x.s] = (fired[x.a + ':' + x.s] || 0) + 1; });
@@ -965,18 +991,18 @@ function watchDraw(root, r, F, i) {
   r.ids.forEach((id, k) => {
     const el = root.querySelector(`[data-wh="${id}"]`), h = heroById(id); if (!el || !h) return;
     const [hp, st, dn] = f.h[k], max = w.max ? w.max[k] : 0, rank = dn ? 0 : alive.indexOf(id) + 1;
-    const tag = dn ? sk('Down', 'bad') : st >= 75 ? sk('Shaken', 'bad') : st >= 50 ? sk('Uneasy', '') : '';
-    const skills = (w.sk ? w.sk[k] : activeSkills(h)).map(sid => { const S0 = SKILLS[sid]; if (!S0) return ''; const n = fired[id + ':' + S0.name] || 0, now0 = f.a === id && f.s === S0.name; return `<span class="bw-chip${now0 ? ' good bw-watch-fire' : n ? '' : ' dim'}">${esc(S0.name)}${n ? ` ×${n}` : ''}</span>`; }).join('');
+    const tag = dn ? sk('Down', 'bad', 'down') : st >= 75 ? sk('Shaken', 'bad', 'shaken') : st >= 50 ? sk('Uneasy', '', 'uneasy') : '';
+    const skills = (w.sk ? w.sk[k] : activeSkills(h)).map(sid => { const S0 = SKILLS[sid]; if (!S0) return ''; const n = fired[id + ':' + S0.name] || 0, now0 = f.a === id && f.s === S0.name; return `<span class="bw-chip${now0 ? ' good bw-watch-fire' : n ? '' : ' dim'}"${tipAt('skill', sid)}>${esc(S0.name)}${n ? ` ×${n}` : ''}</span>`; }).join('');
     el.className = `bw-watch-hero${dn ? ' bw-down' : ''}${f.t === id && ['blow', 'trap'].includes(f.k) ? ' bw-hit' : ''}`;
     el.innerHTML = `<div class="bw-watch-head">${portrait(h)}<div><b>${esc(h.name.split(' ')[0])}</b><small class="dim">${rank ? 'Rank ' + rank : 'Out of the fight'} · ${esc(CLASSES[h.cls].name)}</small></div>${tag}</div>
       <div class="bw-meta"><span>Health</span><span>${max ? `${fmt(Math.round(max * hp / 100))} / ${fmt(max)}` : hp + '%'}</span></div>${bar(hp, 'solid', h.name + ' health')}
-      <div class="bw-meta"><span>Strain</span><span>${st} · turns back at ${back}</span></div><div class="bw-watch-strain">${bar(st, strainCls(st), h.name + ' strain')}<b class="bw-bar-mark" style="left: ${back}%"></b></div>
+      <div class="bw-meta"><span>Strain</span><span>${st} · <u${tipAt('term', 'turnback')}>turns back at ${back}</u></span></div><div class="bw-watch-strain">${bar(st, strainCls(st), h.name + ' strain')}<b class="bw-bar-mark" style="left: ${back}%"></b></div>
       <div class="bw-watch-skills">${skills}</div>`;
   });
   // supplies left and loot so far
   const sp = f.sp || [f.oil || 0, 0, 0, 0], ou = w.ou || 1, loot = (F.slice(0, i + 1).reverse().find(x => x.l) || {}).l || {};
   const rooms = Math.floor(sp[0] / ou);
-  root.querySelector('.bw-watch-kit').innerHTML = `<div class="bw-watch-sup"><span>${resIc('oil')}${fmt(Math.floor(sp[0]))}<small>${f.dk ? 'in the dark' : rooms ? `${rooms} more ${rooms === 1 ? 'room' : 'rooms'} of light` : 'dark from the next room'}</small></span><span>${resIc('ration')}${sp[1]}</span><span>${resIc('bandage')}${sp[2]}</span><span>${resIc('tonic')}${sp[3]}</span></div>
+  root.querySelector('.bw-watch-kit').innerHTML = `<div class="bw-watch-sup"><span${tipAt('res', 'oil')}>${resIc('oil')}${fmt(Math.floor(sp[0]))}<small>${f.dk ? 'in the dark' : rooms ? `${rooms} more ${rooms === 1 ? 'room' : 'rooms'} of light` : 'dark from the next room'}</small></span><span${tipAt('res', 'ration')}>${resIc('ration')}${sp[1]}</span><span${tipAt('res', 'bandage')}>${resIc('bandage')}${sp[2]}</span><span${tipAt('res', 'tonic')}>${resIc('tonic')}${sp[3]}</span></div>
     ${Object.keys(loot).length ? `<div class="cost reward">${Object.entries(loot).map(([k, n]) => `<span>${resIc(k)}+${fmt(n)}</span>`).join('')}</div>` : '<p class="small dim">Nothing found yet.</p>'}`;
   // the log, newest first
   const bad = ['blow', 'down', 'trap', 'lose', 'back'], good = ['win', 'find', 'heal', 'camp', 'spot', 'skill'];
@@ -1287,22 +1313,22 @@ function orderPanel(sel) {
     const c = CLASSES[h.cls], rank = i + 1, known = heroSkills(h).filter(k => SKILLS[k]), load = activeSkills(h);
     const weak = c.reach === 'melee' && rank > 2;
     const chips = known.map(k => { const on = load.includes(k), sk = SKILLS[k], off = on && sk.ranks && !sk.ranks.includes(rank);
-      return `<button class="bw-chip${on ? (off ? ' bad' : ' good') : ''}" data-load="${h.id}:${k}" aria-pressed="${on}" title="${esc(sk.text)}">${esc(sk.name)}${sk.ranks ? ` <small>${sk.ranks.join('–')}</small>` : ''}</button>`; }).join('');
+      return `<button class="bw-chip${on ? (off ? ' bad' : ' good') : ''}" data-tip="skill:${k}:${h.id}" aria-pressed="${on}">${esc(sk.name)}${sk.ranks ? ` <small>${sk.ranks.join('–')}</small>` : ''}</button>`; }).join('');
     const offs = load.filter(k => SKILLS[k].ranks && !SKILLS[k].ranks.includes(rank)).map(k => SKILLS[k].name);
-    return `<div class="rankrow"><div class="row between"><span class="row"><b class="bw-stat">${rank}</b>${portrait(h)}<span class="small"><b>${esc(h.name.split(' ')[0])}</b> <span class="dim">${esc(c.name)} · ${c.reach === 'melee' ? 'melee' : 'ranged'}</span></span></span>
+    return `<div class="rankrow"><div class="row between"><span class="row"><b class="bw-stat">${rank}</b>${portrait(h)}<span class="small"><b>${esc(h.name.split(' ')[0])}</b> <span class="dim"><u${tipAt('cls', h.cls)}>${esc(c.name)}</u> · <u${tipAt('term', c.reach)}>${c.reach}</u></span></span></span>
       <span class="row"><button class="bw-btn" data-rank="${h.id}:-1" aria-label="Move ${esc(h.name)} forward" ${i ? '' : 'disabled'}>▲</button><button class="bw-btn" data-rank="${h.id}:1" aria-label="Move ${esc(h.name)} back" ${i < sel.length - 1 ? '' : 'disabled'}>▼</button></span></div>
       <div class="row wrap">${chips}</div>
       ${weak ? `<p class="small warnc">Melee from rank ${rank}: hits at half strength back here.</p>` : ''}${offs.length ? `<p class="small warnc">${esc(offs.join(' and '))} won’t work from rank ${rank}.</p>` : ''}</div>`;
   }).join('');
-  return heading('Marching order') + `<p class="small dim">Rank 1 walks in front and takes the most blows. Melee heroes hit at half strength from ranks 3 and 4. Each hero takes ${LOADOUT} of their skills; tap one to swap it in. Small numbers are the ranks a skill works from.</p>
+  return heading('Marching order') + `<p class="small dim">Rank 1 walks in front and takes the most blows. Melee heroes hit at half strength from ranks 3 and 4. Each hero takes ${LOADOUT} of their skills; tap any skill to see what it does and swap it in. Small numbers are the ranks a skill works from.</p>
     <div class="bw-panel ranks">${rows}${sel.length > 1 ? '<button class="bw-btn wide" data-autorank>Melee to the front</button>' : ''}</div>`;
 }
 // The party at a glance: who covers which job, what's missing, and the shared gear.
 function partyPanel(sel) {
   const has = c => sel.some(h => h.cls === c), front = sel.filter(h => CLASSES[h.cls].line === 'front').length;
-  const perks = [...new Set(sel.map(h => h.cls))].map(c => `<span class="bw-chip good">${esc(CLASSES[c].name)}: ${esc(CLASSES[c].perk.replace(/\.$/, ''))}</span>`);
-  const party = sel.flatMap(h => h.quirks.filter(q => QUIRKS[q].party).map(q => `<span class="bw-chip ${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</span>`).concat(wearing(h).map(trinketChip)));
-  const skills = sel.flatMap(h => activeSkills(h).map(k => `<span class="bw-chip good" title="${esc(SKILLS[k].text)}">${esc(SKILLS[k].name)}</span>`));
+  const perks = [...new Set(sel.map(h => h.cls))].map(c => `<span class="bw-chip good"${tipAt('cls', c)}>${esc(CLASSES[c].name)}: ${esc(CLASSES[c].perk.replace(/\.$/, ''))}</span>`);
+  const party = sel.flatMap(h => h.quirks.filter(q => QUIRKS[q].party).map(q => `<span class="bw-chip ${QUIRKS[q].good ? 'good' : 'bad'}"${tipAt('quirk', q)}>${esc(QUIRKS[q].name)}</span>`).concat(wearing(h).map(trinketChip)));
+  const skills = sel.flatMap(h => activeSkills(h).map(k => `<span class="bw-chip good"${tipAt('skill', k)}>${esc(SKILLS[k].name)}</span>`));
   const gaps = [];
   if (!sel.some(h => CLASSES[h.cls].reach === 'melee')) gaps.push('No melee hero: ranged heroes stand in front and take the blows.');
   if (!has('lamplighter')) gaps.push('No lamplighter: the lantern burns full oil.');
@@ -1346,7 +1372,7 @@ function quirkText(Q) {
   return p.join(', ') + (Q.where ? ` in ${Q.where.map(w => TYPES[w].name.toLowerCase() + 's').join(', ').replace(/, ([^,]*)$/, ' and $1')}` : '');
 }
 const RANKS = ['', 'Common', 'Rare', 'Storied'];
-const trinketChip = id => `<span class="bw-chip bw-rank-${TRINKETS[id].rank}">${esc(TRINKETS[id].name)}</span>`;
+const trinketChip = id => `<span class="bw-chip bw-rank-${TRINKETS[id].rank}"${tipAt('trinket', id)}>${esc(TRINKETS[id].name)}</span>`;
 // The hero's skill tree: three branches bought in order with points from levels, reset at home for coins.
 function treePanel(h) {
   const nodes = treeNodes(h.cls); if (!nodes.length) return '';
@@ -1389,7 +1415,7 @@ function reportSheet(res) {
   const loot = Object.entries(o.loot).filter(e => e[1] > 0);
   if (loot.length) h += `<div class="cost reward">${loot.map(([k, n]) => `<span>${resIc(k)}+${fmt(n)}</span>`).join('')}</div>`;
   const q = Object.entries(o.quirks);
-  for (const [id, k] of q) { const x = heroById(+id); if (x) h += `<p class="small">${esc(x.name.split(' ')[0])} came back <span class="bw-chip ${QUIRKS[k].good ? 'good' : 'bad'}">${esc(QUIRKS[k].name)}</span></p>`; }
+  for (const [id, k] of q) { const x = heroById(+id); if (x) h += `<p class="small">${esc(x.name.split(' ')[0])} came back <span class="bw-chip ${QUIRKS[k].good ? 'good' : 'bad'}"${tipAt('quirk', k)}>${esc(QUIRKS[k].name)}</span></p>`; }
   if (o.trinket && TRINKETS[o.trinket]) { const t = TRINKETS[o.trinket]; h += `<div class="bw-panel found"><span class="bw-label">Found a trinket · ${RANKS[t.rank]}</span>${trinketChip(o.trinket)}<p class="small">${quirkText(t)}</p><p class="small dim"><i>${esc(t.text)}</i></p></div>`; }
   for (const u of ups) h += `<p class="small goodc">${esc(u)}</p>`;
   if (first && t.unlock) h += `<p class="small goodc">Opened: ${esc(t.unlock)}.</p>`;
@@ -1528,7 +1554,12 @@ function toast(t) {
 }
 
 // ---------- input ----------
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-tip]')) { e.preventDefault(); openTip(e.target.dataset.tip); } else if (e.key === 'Escape') closeTip(); });
 document.addEventListener('click', e => {
+  const inTip = e.target.closest('#tip'), tp = !inTip && e.target.closest('[data-tip]');
+  if (tp) { openTip(tp.dataset.tip); return; }
+  if (!inTip) closeTip();
+  else if (e.target.id === 'tip' || e.target.closest('[data-tipclose]')) { closeTip(); return; }
   const b = e.target.closest('button, [data-close]');
   if (!b) { if (e.target.id === 'sheet') closeSheet(); return; }
   const d = b.dataset, s = U.sheet;
@@ -1579,7 +1610,7 @@ document.addEventListener('click', e => {
   else if (d.def) { const k = d.def, c = scaleCost(DEFENSES[k].base, DEFENSES[k].grow, S.def[k] + 1); if (canPay(c)) { pay(c); S.def[k]++; save(); } }
   else if (d.rank && s && s.k === 'plan') { const [id, dir] = d.rank.split(':').map(Number), i = s.sel.indexOf(id), j = i + dir; if (i >= 0 && j >= 0 && j < s.sel.length) { [s.sel[i], s.sel[j]] = [s.sel[j], s.sel[i]]; } renderSheet(); return; }
   else if ('autorank' in d && s && s.k === 'plan') { const w = id => { const h = heroById(id), c = CLASSES[h.cls]; return (c.reach === 'melee' ? 0 : 10) - maxHp(h) / 1000; }; s.sel.sort((a, b) => w(a) - w(b)); renderSheet(); return; }
-  else if (d.load) { const [id, k] = d.load.split(':'), h = heroById(+id); if (h && !h.out && heroSkills(h).includes(k)) { const cur = activeSkills(h); h.load = cur.includes(k) ? cur : [...cur.slice(1), k]; save(); renderSheet(); } return; }
+  else if (d.load) { const [id, k] = d.load.split(':'), h = heroById(+id); if (h && !h.out && heroSkills(h).includes(k)) { const cur = activeSkills(h); h.load = cur.includes(k) ? cur : [...cur.slice(1), k]; save(); renderSheet(); if (inTip) openTip($('#tip').dataset.key); } return; }
   else if (d.order && s && s.k === 'plan' && ORDERS[d.order]) { s.order = d.order; renderSheet(); return; }
   else if (d.sell) { openSheet({ k:'sell', id:d.sell }); return; }
   else if (d.sellq) { const [id, n] = d.sellq.split(':'), k = Math.min(+n, have(id)); add(id, -k); add('coins', k * RES[id].val); toast(`Sold ${fmt(k)} ${RES[id].name.toLowerCase()} for ${fmt(k * RES[id].val)} coins`); flashAt(); save(); renderSheet(); }
