@@ -866,13 +866,14 @@ function stageHtml(r, key) {
     <div class="bw-stage-party">${hs.map((h, i) => `<div data-mini="${i}"><span>${esc(h.name.split(' ')[0])}</span>${bar(100, 'solid', h.name + ' health')}${bar(0, 'ok', h.name + ' strain')}</div>`).join('')}</div></div>`;
 }
 // Which frame to show and whether the party is walking. Live: each room's beats play as the run reaches the room.
+const watched = r => !!(U.sheet && U.sheet.k === 'watch' && U.sheet.live && U.sheet.id === r.id && document.visibilityState === 'visible' && now() < r.end);
 function stageAt(r, t) {
-  const F = stageFrames(r), rt = r.o.rt;
+  const F = stageFrames(r), rt = r.o.rt, sp = watched(r) ? WATCH.speed : 1;
   if (!rt || !r.o.beats || t >= r.end) return { i:F.length - 1, walk:false };
   const el = t - r.start, room = Math.floor(el / rt) + 1, inRoom = el - (room - 1) * rt;
   const idx = F.map((f, i) => f.r === room ? i : -1).filter(i => i >= 0);
   if (!idx.length) { let last = 0; F.forEach((f, i) => { if (f.r < room) last = i; }); return { i:last, walk:true }; }
-  const bd = Math.min(STAGE.beat, rt * 0.85 / idx.length), n = Math.floor(inRoom / bd);
+  const bd = Math.min(STAGE.beat * sp, rt * 0.85 / idx.length), n = Math.floor(inRoom / bd);
   return { i:idx[Math.min(n, idx.length - 1)], walk:n === 0 || n >= idx.length };
 }
 // Draws one frame into a stage element, in place, so nothing re-renders and CSS motion keeps running.
@@ -974,7 +975,7 @@ function watchDraw(root, r, F, i) {
   const sk = (k, s, tip) => `<span class="bw-chip ${s}"${tip ? tipAt('term', tip) : ''}>${esc(k)}</span>`;
   // header: room, tide, orders, time
   const tide = w.tide ? (w.tide < 0.9 ? 'Quiet tide' : w.tide > 1.1 ? 'Hungry tide' : 'Usual tide') : '';
-  root.querySelector('.bw-watch-meta').innerHTML = `<span>Room ${f.r} of ${t.rooms}${tide ? ` · <u${tipAt('term', 'tide')}>${tide}</u>` : ''} · <u${tipAt('order', r.order || 'steady')}>${esc((ORDERS[r.order] || ORDERS.steady).name)}</u></span><span>${live && now() < r.end ? timer(r.end, '') + ' left' : f.k === 'end' ? (r.o.done ? 'Cleared' : 'Turned back') : 'Replay'}</span>`;
+  root.querySelector('.bw-watch-meta').innerHTML = `<span>Room ${Math.min(f.r, t.rooms)} of ${t.rooms}${tide ? ` · <u${tipAt('term', 'tide')}>${tide}</u>` : ''} · <u${tipAt('order', r.order || 'steady')}>${esc((ORDERS[r.order] || ORDERS.steady).name)}</u></span><span>${live && now() < r.end ? `${timer(r.end, '')} left · <b class="bw-watch-speed">×${WATCH.speed}</b>` : f.k === 'end' ? (r.o.done ? 'Cleared' : 'Turned back') : 'Replay'}</span>`;
   // room track: rooms reached show their kind, the current one is lit, the rest wait in the fog
   const reached = Math.max(...F.slice(0, i + 1).map(x => x.r));
   root.querySelector('.bw-watch-rooms').innerHTML = Array.from({ length:t.rooms }, (_, n) => {
@@ -1673,6 +1674,10 @@ function frame(t) {
     const sig = U.page === 'map' ? S.runs.filter(r => !r.done).map(r => `${r.id}:${r.o.events.filter(e => e.at <= now() - r.start).length}:${now() >= r.end}`).join() + (S.storm.sim ? `|${S.storm.sim.wave}` : '') : '';
     if (dirty || sig !== lastSig) { lastSig = sig; render(); } else live();
   } else if (S.storm.sim) drawFoes();
+  // a run being watched moves faster: shift its start and end back so more of it has passed
+  const wr = U.sheet && U.sheet.k === 'watch' && U.sheet.live ? S.runs.find(r => r.id === U.sheet.id && !r.done) : null;
+  if (wr && watched(wr) && U.watchAt) { const jump = Math.min(1000, t - U.watchAt) * (WATCH.speed - 1); wr.start -= jump; wr.end = Math.max(now(), wr.end - jump); document.querySelectorAll('#sheet [data-end]').forEach(e => { e.dataset.end = wr.end; }); }
+  U.watchAt = wr ? t : 0;
   if (U.page === 'map' || (U.sheet && ['replay', 'watch'].includes(U.sheet.k))) stageTick(t);
   if (U.page === 'town') cycles(t); else { for (const id in POPS) delete POPS[id]; for (const k in QUAYED) delete QUAYED[k]; }
   if (now() - lastSave > 10000) { lastSave = now(); save(); }

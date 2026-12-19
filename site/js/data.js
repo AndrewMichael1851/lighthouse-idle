@@ -245,6 +245,8 @@ const BARKS = {
 
 // Run scene silhouettes (shadow play). Paths in an 80 x 120 box, feet on y 116, facing right. Each class has three looks;
 // SIL_PICK says which one the game draws. lights: [kind, x, y, r], kind glow (lamp light), port or lens (sea glass), eye (foes).
+// Watching a run live: while its watch screen is open (and the app is on screen) the run's clock runs this many times faster.
+const WATCH = { speed:10 };
 // Room kinds on the watch screen's room track: name and a 24-unit stroke icon.
 const ROOM_KINDS = {
   fight: { name:'Fight',    text:'Something waits in the room. The party fights until it falls or they break.', icon:'<path d="M5 19L19 5M15 5h4v4M19 19L5 5M9 5H5v4"/>' },
