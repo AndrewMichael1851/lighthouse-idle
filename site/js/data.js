@@ -148,12 +148,12 @@ const PROJECT_BUILD = { t:20, grow:1.75 };
 
 // Hero classes. Front line takes the hits, back line deals them. perk is applied by the engine.
 const CLASSES = {
-  harpooner:  { name:'Harpooner',     line:'front', hp:60, atk:7, portrait:'harpoon', perk:'Takes the first hit in each fight.', blurb:'Steady on slick rocks, never far from the water.' },
-  lamplighter:{ name:'Lamplighter',   line:'back',  hp:40, atk:4, portrait:'lamp',    perk:'The party burns 30% less oil.', blurb:'Keeps the lantern lit when the dark leans in.' },
-  chaplain:   { name:'Chaplain',      line:'back',  hp:42, atk:4, portrait:'hood',    perk:'Party strain gains are 20% lower.', blurb:'Calm words and a steady hand on the shoulder.' },
-  gunner:     { name:'Tinker-gunner', line:'back',  hp:38, atk:9, portrait:'goggle',  perk:'Hits hardest of all.', blurb:'Built the gun herself. Mostly trusts it.' },
-  diver:      { name:'Diver',         line:'front', hp:55, atk:6, portrait:'diver',   perk:'Finds 25% more loot in coves and wrecks.', blurb:'Has been under the black water and came back up.', unlock:'black_water' },
-  warden:     { name:'Warden',        line:'front', hp:75, atk:5, portrait:'warden',  perk:'Heroes beside them take 15% less damage.', blurb:'An old wall guard who still walks the rounds.', unlock:'tidal_crypt' },
+  harpooner:  { name:'Harpooner',     line:'front', reach:'melee', hp:60, atk:7, portrait:'harpoon', perk:'Takes the first hit in each fight.', blurb:'Steady on slick rocks, never far from the water.' },
+  lamplighter:{ name:'Lamplighter',   line:'back', reach:'ranged',  hp:40, atk:4, portrait:'lamp',    perk:'The party burns 30% less oil.', blurb:'Keeps the lantern lit when the dark leans in.' },
+  chaplain:   { name:'Chaplain',      line:'back', reach:'ranged',  hp:42, atk:4, portrait:'hood',    perk:'Party strain gains are 20% lower.', blurb:'Calm words and a steady hand on the shoulder.' },
+  gunner:     { name:'Tinker-gunner', line:'back', reach:'ranged',  hp:38, atk:9, portrait:'goggle',  perk:'Hits hardest of all.', blurb:'Built the gun herself. Mostly trusts it.' },
+  diver:      { name:'Diver',         line:'front', reach:'melee', hp:55, atk:6, portrait:'diver',   perk:'Finds 25% more loot in coves and wrecks.', blurb:'Has been under the black water and came back up.', unlock:'black_water' },
+  warden:     { name:'Warden',        line:'front', reach:'melee', hp:75, atk:5, portrait:'warden',  perk:'Heroes beside them take 15% less damage.', blurb:'An old wall guard who still walks the rounds.', unlock:'tidal_crypt' },
 };
 
 // Hero stats. Recruits roll each from roll[0] to roll[1], plus their class lean; 5 is average.
@@ -169,17 +169,28 @@ const STAT_RULES = { roll:[2, 8], max:12, every:5, brawn:0.04, loot:0.03, oil:0.
 const START_STATS = { 1:{ brawn:7, wits:4, nerve:5 }, 2:{ brawn:4, wits:7, nerve:5 }, 3:{ brawn:4, wits:5, nerve:7 }, 4:{ brawn:6, wits:6, nerve:4 } };
 const STAT_LEAN = { harpooner:{ brawn:2 }, lamplighter:{ wits:2 }, chaplain:{ nerve:2 }, gunner:{ brawn:1, wits:1 }, diver:{ wits:1, nerve:1 }, warden:{ nerve:1, brawn:1 } };
 
-// Hero skills: each hero rolls one of their class's skills when hired and picks a second at level SKILL_SECOND.
+// Hero skills: each hero rolls one of their class's skills when hired and learns another at each SKILL_LEARN level.
+// LOADOUT of the known skills go on each run; ranks limits a skill to party ranks (1 front to 4 back).
 // Quirk keys (atk, guard, oil with party) work as on quirks. Other keys are run triggers the engine reads:
 // pin (foe loses its first blow), opener (free hit, x attack), volley (guardian opener, x attack), powder (one fight a run ends at once),
 // scatter (party attack bonus, first round), flare (dark rooms lit a run), rally (strain off after a won fight), trap (trap spotting),
 // vigil (extra camp strain off), campheal, mend (heal after fights), calm (once a run, strain off at 60+), bless (party experience),
 // find (find rooms), pearl (coins in finds), tinker (salvage and brass), dredge (first trap becomes a find), breath (no dark strain, self),
-// undertow (foe health in coves and wrecks), hold (once a run, no knock-down), shield (back line damage), home (strain off at the end).
-const SKILL_SECOND = 10;
+// undertow (foe health in coves and wrecks), hold (once a run, no knock-down), shield (back line damage), home (strain off at the end),
+// cover (takes blows meant for rank 2), revive (a downed hero gets up once), dazzle (foe loses blows in dark rooms), kindle (oil back after fights),
+// ward (first blow on the back line turned aside), litany (strain off a fight's end), snipe (attack from rank 3 or 4), shrapnel (foe health in fights),
+// soften (foe damage), taunt (draws blows), hp (own health).
+const SKILL_SECOND = 10; // retired: skills are now learned at SKILL_LEARN levels
+// Skills a hero learns: one rolled at hire (level 1), then one chosen at each later level here.
+const SKILL_LEARN = [1, 5, 10, 15, 20];
+// How many known skills a hero takes into a run (picked in the planner, remembered on the hero).
+const LOADOUT = 3;
+// Ranks: party order 1 to 4, front first. hit = share of foe blows aimed at each rank (living heroes shuffle forward);
+// meleeBack = attack for a melee class standing in rank 3 or 4; ward = damage cut for heroes next to a warden.
+const RANK = { hit:[0.4, 0.3, 0.18, 0.12], meleeBack:0.5, melee:[1, 2], back:[3, 4], ward:0.15 };
 const SKILLS = {
-  pin:      { cls:'harpooner',   name:'Pin',            text:'Pins the foe as each fight starts: it loses its first blow.', pin:1 },
-  opener:   { cls:'harpooner',   name:'Opening throw',  text:'Opens each fight with a free throw worth one and a half blows.', opener:1.5 },
+  pin:      { cls:'harpooner',   name:'Pin',            text:'From rank 1 or 2, pins the foe as each fight starts: it loses its first blow.', pin:1, ranks:[1, 2] },
+  opener:   { cls:'harpooner',   name:'Opening throw',  text:'From rank 1 or 2, opens each fight with a free throw worth one and a half blows.', opener:1.5, ranks:[1, 2] },
   haul:     { cls:'harpooner',   name:'Haul line',      text:'Find rooms give 30% more.', find:0.3 },
   anchor:   { cls:'harpooner',   name:'Anchor',         text:'Takes 20% less damage.', guard:-0.2 },
   flare:    { cls:'lamplighter', name:'Flare',          text:'Twice a run, lights a room the party would have walked dark.', flare:2 },
@@ -199,10 +210,60 @@ const SKILLS = {
   pearl:    { cls:'diver',       name:'Pearl eye',      text:'Every find also turns up coins.', pearl:1 },
   undertow: { cls:'diver',       name:'Undertow',       text:'Foes in coves and wrecks have 20% less health.', undertow:0.2 },
   hold:     { cls:'warden',      name:'Hold the line',  text:'Once a run, a hero who would be knocked down stays standing.', hold:1 },
-  shield:   { cls:'warden',      name:'Shield wall',    text:'The back line takes 20% less damage.', shield:0.2 },
+  shield:   { cls:'warden',      name:'Shield wall',    text:'From rank 1 or 2, shields ranks 3 and 4: they take 20% less damage.', shield:0.2, ranks:[1, 2] },
   rounds:   { cls:'warden',      name:'Night rounds',   text:'Everyone comes home with 10 less strain.', home:10 },
   watch:    { cls:'warden',      name:'Watch the camp', text:'Camps heal everyone 25% more.', campheal:0.25 },
+  // Dec 2026: two more per class, for loadouts. ranks = where the hero must stand for it to work.
+  cover:    { cls:'harpooner',   name:'Cover',          text:'From rank 1, takes half the blows aimed at rank 2.', cover:0.5, ranks:[1] },
+  lifeline: { cls:'harpooner',   name:'Lifeline',       text:'Once a run, hauls a knocked-down hero back up with 30% health.', revive:0.3 },
+  dazzle:   { cls:'lamplighter', name:'Dazzle',         text:'Blinds each guardian: it loses its first two blows.', dazzle:2 },
+  kindle:   { cls:'lamplighter', name:'Kindle',         text:'Every camp rekindles one room’s worth of oil.', kindle:1 },
+  ward:     { cls:'chaplain',    name:'Ward',           text:'The first blow of each fight aimed at rank 3 or 4 is turned aside.', ward:1 },
+  litany:   { cls:'chaplain',    name:'Litany',         text:'After a won guardian fight, everyone sheds 15 strain.', litany:15 },
+  snipe:    { cls:'gunner',      name:'Long shot',      text:'From rank 3 or 4, hits 40% harder.', snipe:0.4, ranks:[3, 4] },
+  shrapnel: { cls:'gunner',      name:'Shrapnel',       text:'Ordinary fights start with the foe 15% weaker.', shrapnel:0.15 },
+  net:      { cls:'diver',       name:'Weighted net',   text:'Foes hit the party 10% softer.', soften:0.1 },
+  salvage:  { cls:'diver',       name:'Salvage dive',   text:'Brings home 25% more salvage and brass.', tinker:0.25 },
+  taunt:    { cls:'warden',      name:'Challenge',      text:'From rank 1 or 2, draws half of all blows onto the warden.', taunt:0.5, ranks:[1, 2] },
+  wall:     { cls:'warden',      name:'Hard as the wall', text:'Has 20% more health.', hp:0.2 },
 };
+
+// Barks: short lines heroes say in the run scene. Picked with a separate random stream, so they never change a result.
+const BARKS = {
+  foe:   ['Something moved.', 'Weapons up.', 'There. In the weed.', 'I see it.'],
+  boss:  ['That’s the one the old keepers spoke of.', 'Steady. All of you.', 'Gods, it’s big.'],
+  hit:   ['It bit me!', 'Ugh, my arm.', 'Still standing.', 'That one stung.'],
+  down:  ['Go on without me...', 'I just need a moment.', 'Can’t... get up.'],
+  break: ['I can’t. I can’t go on.', 'It’s in my head.', 'No more. Please.'],
+  win:   ['That’s that.', 'Anyone hurt?', 'Back to the lamp.', 'Keep moving.'],
+  find:  ['Look what the tide left us.', 'Dry, and full!', 'Someone’s loss.'],
+  camp:  ['Warm food. Gods, yes.', 'Sit. Eat. Breathe.', 'Five minutes by the fire.'],
+  cold:  ['Should have packed more.', 'My stomach hates you all.', 'Cold, again.'],
+  dark:  ['I can’t see my own hands.', 'Stay close.', 'Who’s breathing like that?'],
+  back:  ['We go home. Now.', 'Not today.', 'Back the way we came.'],
+};
+
+// Run scene silhouettes (shadow play). Paths in an 80 x 120 box, feet on y 116, facing right. Each class has three looks;
+// SIL_PICK says which one the game draws. lights: [kind, x, y, r], kind glow (lamp light), port or lens (sea glass), eye (foes).
+const SIL_PICK = { harpooner:0, diver:1, lamplighter:1, chaplain:1, gunner:0, warden:0 };
+const SILHOUETTES = {
+  harpooner:[{"name":"Whaler","d":["M30 92h7v24h-11v-4h4z","M43 92h7v20h4v4h-11z","M24 94c-2-20 2-40 10-48h12c8 8 12 28 10 48z","M8 34q32-14 64 0q-4 4-10 4h-44q-6 0-10-4z","M28 34c0-14 24-14 24 0z","M40 52c-6 0-6 0-8-12h16c-2 12-2 12-8 12z","M62 2l5 10h-3v104h-4v-104h-3z","M60 22l-6 4M60 30l-5 4","M54 66h10v6h-10z","M20 74a7 7 0 1 0 0.1 0z"],"lights":[]},{"name":"Brute","d":["M28 92h9v24h-13v-4h4z","M41 92h9v20h4v4h-13z","M14 92c-4-24 2-46 26-50c20 2 30 22 26 50z","M30 44c-4-12 2-20 10-20s14 8 10 20z","M30 26h20v-6h-20z","M6 74l66-60 3 3-64 61z","M70 10l8-4-2 9z"],"lights":[]},{"name":"Lancer","d":["M32 88h6v28h-10v-4h4z","M44 88h6v24h4v4h-10z","M30 90c-2-26 0-46 8-54h10c6 8 8 28 6 54z","M34 36c-2-12 18-12 16 0z","M30 20h22l-3 10h-16z","M24 24h34v3h-34z","M36 40q-24 0-36 12q14-4 34-2z","M20 58h60v3h-60z","M76 54l4 5.5-4 5.5z"],"lights":[]}],
+  diver:[{"name":"Bell helmet","d":["M28 90h9v26h-15v-4h6z","M43 90h9v22h6v4h-15z","M22 92c-2-18 0-30 6-36h26c6 6 8 18 6 36z","M41 10a24 24 0 1 0 0.1 0z","M20 40q-14 20 6 30","M18 60h8v4h-8z"],"lights":[["port",45,34,9]]},{"name":"Lantern diver","d":["M30 92h8v24h-12v-4h4z","M44 92h8v20h4v4h-12z","M24 94c-2-20 0-34 8-40h18c8 6 10 20 8 40z","M41 18a18 18 0 1 0 0.1 0z","M56 30h8v10h-8z","M58 70h20v3h-20z","M54 66h6v10h-6z"],"lights":[["glow",68,35,14]]},{"name":"Tank-back","d":["M30 92h7v18h10v6h-17z","M44 92h7v18h12v6h-19z","M26 94c-4-20 2-36 14-42h12c8 8 10 24 8 42z","M10 40h20v48h-20z","M14 34h12v6h-12z","M48 26a14 14 0 1 0 0.1 0z","M22 34q10-14 24 0"],"lights":[["port",52,40,6]]}],
+  lamplighter:[{"name":"Stovepipe","d":["M30 92h7v24h-11v-4h4z","M42 92h7v20h4v4h-11z","M24 94c-2-20 2-38 10-44h10c8 6 10 24 8 44z","M30 46c-2-10 16-10 14 0z","M30 8h14v30h-14z","M24 36h26v4h-26z","M44 60l32-40 3 2-32 40z","M74 22v10","M70 32h9v12h-9z"],"lights":[["glow",74,38,16]]},{"name":"Hooded wick","d":["M30 92h7v24h-11v-4h4z","M42 92h7v20h4v4h-11z","M22 96c-2-24 2-44 12-52h12c8 8 12 28 10 52z","M28 46c0-18 24-18 22 0c-2 6-20 6-22 0z","M48 52l8-30h4l-6 30z","M54 10h10v12h-10z"],"lights":[["glow",59,16,16]]},{"name":"Coat-tails","d":["M32 92h6v24h-10v-4h4z","M44 92h6v20h4v4h-10z","M26 90c-2-20 2-36 10-42h10c8 6 10 22 8 42l-4 14-6-14h-6l-6 14z","M32 46c-2-10 16-10 14 0z","M28 30h20l-2 12h-16z","M22 42h32v3h-32z","M56 64l10 52h-3l-10-50z","M36 60h10v10h-10z"],"lights":[["glow",41,65,12]]}],
+  chaplain:[{"name":"Spire hood","d":["M16 116c0-40 8-70 24-80c16 10 24 40 24 80z","M40 2l12 40h-24z","M58 60l10 24","M64 84h8v8h-8z"],"lights":[["glow",68,90,10]]},{"name":"Wide brim","d":["M18 116c0-36 6-60 22-68c16 8 22 32 22 68z","M32 46c-2-12 18-12 16 0z","M4 34h72v4h-72z","M30 22h20v12h-20z","M54 54h14v18h-14z"],"lights":[]},{"name":"Bellringer","d":["M18 116c0-36 6-60 22-68c16 8 22 32 22 68z","M32 46c-2-12 18-12 16 0z","M32 30h16v8h-16z","M54 52l8-24h4l-6 24z","M60 8c-8 0-10 14-10 20h20c0-6-2-20-10-20z","M58 30h4v4h-4z"],"lights":[]}],
+  gunner:[{"name":"Blunderbuss","d":["M30 92h7v24h-11v-4h4z","M43 92h7v20h4v4h-11z","M24 94c-2-20 2-36 10-42h12c8 6 10 22 8 42z","M30 46c-2-12 18-12 16 0z","M28 30h22l-2 8h-18z","M48 30h6v6h-6z","M34 62h34v6h-34z","M66 56l12-4v22l-12-4z","M30 64l-4 12h6l4-10z"],"lights":[["lens",50,33,3]]},{"name":"Backpack mortar","d":["M32 92h7v24h-11v-4h4z","M45 92h7v20h4v4h-11z","M26 94c-2-18 2-34 10-40h12c8 6 10 22 8 40z","M34 48c-2-12 18-12 16 0z","M32 32h20v8h-20z","M4 50l20-30 8 6-20 30z","M10 70a9 9 0 1 0 0.1 0z","M52 64h16v5h-16z"],"lights":[["lens",50,36,3]]},{"name":"Long rifle","d":["M34 88h6v28h-10v-4h4z","M46 88h6v24h4v4h-10z","M30 90c-2-26 0-44 8-52h10c6 8 8 26 6 52z","M34 38c-2-12 18-12 16 0z","M24 28l18-10 18 10-18 4z","M10 54l70-14v4l-70 14z"],"lights":[]}],
+  warden:[{"name":"Plumed helm","d":["M28 92h8v24h-12v-4h4z","M42 92h8v20h4v4h-12z","M22 94c-2-22 2-40 12-46h12c10 6 12 24 10 46z","M28 46c-2-14 22-14 20 0z","M36 30c-6-20 10-30 22-26c-10 4-14 14-12 26z","M50 46h20v52h-20z"],"lights":[]},{"name":"Halberd","d":["M28 92h9v24h-13v-4h4z","M43 92h9v20h4v4h-13z","M18 94c-2-22 2-40 14-46h14c12 6 14 24 12 46z","M24 44h30v-10q-15-10-30 0z","M20 44h38v3h-38z","M64 2v114h-4v-114z","M64 10q16 6 14 22l-14-4z","M60 14l-6 4 6 2z"],"lights":[]},{"name":"Lamp shield","d":["M30 92h8v24h-12v-4h4z","M44 92h8v20h4v4h-12z","M16 112c-4-30 4-56 18-64h12c10 6 14 26 12 50z","M28 46c-2-14 22-14 20 0z","M28 32h20v8h-20z","M62 50a18 18 0 1 0 0.1 0z"],"lights":[["glow",62,68,6]]}],
+};
+// Foes are drawn mirrored to face the party. FOE_SIL_MATCH picks a shape from words in the foe name; guardians use boss.
+const FOE_SIL = {
+  drowned:{"d":["M22 116l6-28c-10-12-8-36 8-46c14-8 32-2 36 14c4 16-2 30-8 38l2 22h-8l-4-18h-8l-6 18z","M56 28a12 12 0 1 0 0.1 0z","M52 58q22 8 26 34l-4 2q-8-20-24-28z","M30 54q-10 14-8 40l4 0q0-22 8-34z","M40 44q-4 18 0 34","M48 60q-2 14 2 26"],"lights":[["eye",52,38,2.2],["eye",60,39,2.2]]},
+  crab:{"d":["M10 104q30-40 62 0z","M58 86q16-30 4-48l-8 8 7 4q3 14-9 30z","M24 88q-14-26-2-42l8 6-7 5q-2 12 7 26z","M16 100l-10 16M26 102l-6 14M54 102l6 14M64 100l10 16","M36 84v-18M48 84v-18"],"lights":[["eye",36,64,2.6],["eye",48,64,2.6]]},
+  maw:{"d":["M6 92q10-40 46-44q22 0 26 20l-14 10 14 10q-6 18-30 18q-30 0-42-14z","M30 50l6-14 6 12z","M44 48l8-16 4 16z","M64 70l-4 4 4 4-4 4 4 4","M8 96l-6 20h8l6-18z","M24 104l-2 12h6l2-12z"],"lights":[["eye",58,60,3]]},
+  weed:{"d":["M14 116q-6-50 18-70q-8 30 4 70z","M30 116q0-70 26-90q-14 40-14 90z","M48 116q4-50 26-70q-14 30-16 70z","M22 80q20-20 40-8q-20 0-36 16z","M20 104h48v12h-48z"],"lights":[["eye",44,52,2.2],["eye",50,54,2.2],["eye",38,70,1.8]]},
+  wraith:{"d":["M20 116q8-20 4-44q-2-30 16-44q20-8 30 10q8 18 0 40q-4 20 6 38l-10-8-8 8-8-8-8 8-8-8z","M60 60q16 0 18 20l-4 2q-4-14-16-16z"],"lights":[["eye",50,40,2.4],["eye",58,40,2.4]]},
+  boss:{"d":["M14 116l8-30c-14-14-12-46 10-60c20-12 44-4 48 18c4 22-4 40-12 50l4 22h-10l-6-20h-12l-8 20z","M30 22l4-16 6 12 6-16 6 16 6-12 2 18q-14-8-30-2z","M52 20a14 14 0 1 0 0.1 0z","M58 58q20 10 22 36l-6 2q-6-22-20-30z","M64 96v20M58 110q6 8 12 0","M34 52q-6 22 0 44","M46 62q-4 20 2 34"],"lights":[["eye",48,32,2.8],["eye",58,33,2.8]]},
+};
+const FOE_SIL_MATCH = [['crab', 'crab'], ['teeth', 'maw'], ['weed', 'weed'], ['fog', 'wraith'], ['eyes', 'wraith']];
 
 // What a line means, shown on the planner and hero sheet.
 const LINES = {

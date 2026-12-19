@@ -119,6 +119,48 @@
 .bw-ledger li.good, .bw-ledger li.good b, .bw-ledger li.good .bw-icon { color: var(--c-ok); }
 .bw-ledger li.bad, .bw-ledger li.bad b, .bw-ledger li.bad .bw-icon { color: var(--c-danger); }
 
+/* Stage: the run scene. A side-on corridor with the party in rank order (rank 1 on the right) and foes on the right.
+   The engine moves figures by setting transform on .bw-stage-fig; beats add .bw-hit, .bw-lunge and .bw-down. */
+.bw-stage { position: relative; overflow: hidden; background: var(--c-sky); border: var(--border) solid var(--c-panel-edge); }
+.bw-stage svg { display: block; width: 100%; height: auto; }
+.bw-stage-arch { fill: var(--c-void); }
+.bw-stage-floor { fill: var(--c-void); }
+.bw-stage-edge { fill: var(--c-beam); opacity: .35; }
+.bw-stage-dark { transition: opacity var(--dur-ui); }
+.bw-stage-walk .bw-stage-arches { animation: bw-scroll var(--dur-walk) linear infinite; }
+.bw-stage-fig { transition: transform var(--dur-beat) var(--ease-ui), opacity var(--dur-ui); }
+/* Shadow-play figures: ink body, a lamplit rim offset up and left, and lights on top. Poses turn the figure about its feet. */
+.bw-sil-ink { fill: var(--c-void); stroke: var(--c-void); stroke-width: 3; stroke-linejoin: round; }
+.bw-sil-rim { fill: var(--c-beam); stroke: var(--c-beam); stroke-width: 3; stroke-linejoin: round; transition: fill var(--dur-beat), stroke var(--dur-beat), opacity var(--dur-ui); }
+.bw-sil-halo { fill: var(--c-lamp); opacity: .18; }
+.bw-sil-lamp { fill: var(--c-lamp); }
+.bw-sil-glass { fill: var(--c-sea-glass); opacity: .85; }
+.bw-sil-eye { fill: var(--c-sea-glass); }
+.bw-stage-sprite { transform-box: fill-box; transform-origin: 50% 100%; transition: transform var(--dur-beat) var(--ease-ui); }
+.bw-stage-walk .bw-stage-fig .bw-stage-sprite { animation: bw-step calc(var(--dur-walk) / 4) var(--ease-sway) infinite alternate; }
+.bw-stage-fig.bw-lunge .bw-stage-sprite { transform: rotate(7deg); }
+.bw-stage-fig[data-fig="foe"].bw-lunge .bw-stage-sprite { transform: rotate(-7deg); }
+.bw-stage-fig.bw-down .bw-stage-sprite { transform: rotate(-14deg) scaleY(.82); }
+.bw-stage-fig.bw-down { opacity: .55; }
+.bw-stage-fig.bw-hit .bw-sil-rim { fill: var(--c-danger); stroke: var(--c-danger); }
+.bw-stage-fig.bw-struck .bw-sil-rim { fill: var(--c-text); stroke: var(--c-text); }
+.bw-stage-unlit .bw-sil-rim { opacity: .25; }
+.bw-stage-glow { transition: r var(--dur-ui); }
+.bw-stage-bar { fill: var(--c-track); stroke: var(--c-panel-edge); }
+.bw-stage-bar.on { fill: var(--c-danger); stroke: none; transition: width var(--dur-beat); }
+.bw-stage-cap { padding: var(--s-2) var(--s-3); min-height: 36px; background: var(--c-void); border-top: var(--border) solid var(--c-line); font-size: var(--t-sm); font-style: italic; }
+.bw-stage-cap.bw-big { font-family: var(--f-display); font-style: normal; color: var(--c-brass); text-align: center; }
+.bw-stage-tag { position: absolute; top: var(--s-1); left: var(--s-2); padding: 0 var(--s-1); border: var(--border) solid var(--c-danger); border-radius: var(--r-sm); color: var(--c-danger); font-family: var(--f-display); font-size: 10px; letter-spacing: var(--ls-caps); text-transform: uppercase; }
+.bw-stage-foe { position: absolute; top: var(--s-1); right: var(--s-2); font-family: var(--f-display); font-size: 10px; letter-spacing: var(--ls-caps); color: var(--c-text); }
+.bw-stage-float { position: absolute; width: 96px; margin-left: -48px; text-align: center; pointer-events: none; font-family: var(--f-display); font-weight: var(--w-bold); font-size: var(--t-lg); color: var(--c-text); text-shadow: 0 1px 0 var(--c-void); animation: bw-float var(--dur-float) var(--ease-ui) forwards; }
+.bw-stage-float.bad { color: var(--c-danger); } .bw-stage-float.good { color: var(--c-ok); } .bw-stage-float.bw-skill { color: var(--c-brass); font-size: var(--t-sm); }
+.bw-stage-bark { position: absolute; top: var(--s-1); width: 150px; margin-left: -75px; padding: var(--s-1) var(--s-2); background: var(--c-panel); border: var(--border) solid var(--c-brass); border-radius: var(--r-md); font-size: var(--t-xs); font-style: italic; line-height: var(--lh-tight); pointer-events: none; animation: bw-rise var(--dur-ui) var(--ease-ui); }
+.bw-stage-bark.bad { border-color: var(--c-danger); }
+.bw-stage-bark b { display: block; font-family: var(--f-display); font-style: normal; font-size: 10px; letter-spacing: var(--ls-caps); color: var(--c-brass); }
+.bw-stage-party { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-1); padding: var(--s-1) var(--s-2) var(--s-2); background: var(--c-void); }
+.bw-stage-party > div { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-xs); color: var(--c-text-dim); min-width: 0; }
+.bw-stage-party > div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bw-stage-party .bw-bar { height: 4px; }
 /* Ambient motion. Use these classes; never write new keyframes in a screen's own CSS. */
 .bw-flicker { animation: bw-flicker var(--dur-flicker) steps(1) infinite; }
 .bw-pulse { animation: bw-pulse var(--dur-pulse) var(--ease-sway) infinite; }
@@ -149,6 +191,8 @@
 /* Respect the phone's Reduce Motion setting: everything holds still, the game still works. */
 @media (prefers-reduced-motion: reduce) {
   .bw-flicker, .bw-pulse, .bw-bob, .bw-step, .bw-sweep, .bw-drift, .bw-rain, .bw-flash, .bw-scroll, .bw-glint, .bw-bar.danger > i, .bw-bar-flow > i, .bw-ledger li { animation: none; }
-  .bw-float { animation: none; opacity: .9; }
+  .bw-float, .bw-stage-float { animation: none; opacity: .9; }
+  .bw-stage-walk .bw-stage-arches, .bw-stage-walk .bw-stage-fig .bw-stage-sprite, .bw-stage-bark { animation: none; }
+  .bw-stage-fig, .bw-stage-sprite, .bw-sil-rim, .bw-stage-dark, .bw-stage-glow, .bw-stage-bar.on { transition: none; }
   .bw-btn, .bw-bar > i { transition: none; }
 }

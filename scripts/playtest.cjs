@@ -38,7 +38,7 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
       // the Keeper's chart: a second boat first, then the cheapest open mark
       { const N = B.chartNodes, open = B.chartOpen, mk = B.marks; for (let g = 0; g < 30; g++) { const n = N.filter(x => open(x) && x.cost <= mk()).sort((a, b) => (b.id === 'boat2') - (a.id === 'boat2') || a.cost - b.cost)[0]; if (!n) break; B.S().chart[n.id] = true; } }
       // heroes: take the first perk on offer and wear any trinket in the chest
-      { const S3 = B.S(); for (const h of S3.heroes) { if (h.out) continue; for (let g = 0; g < 20; g++) { const n = B.treeNodes(h.cls).find(x => B.treeOpen(h, x) && x.cost <= B.treePoints(h)); if (!n) break; h.tree = [...(h.tree || []), n.id]; } if (h.lv >= eval('SKILL_SECOND') && h.skills && h.skills.length < 2) { const k = Object.keys(eval('SKILLS')).find(k => eval('SKILLS')[k].cls === h.cls && !h.skills.includes(k)); if (k) h.skills.push(k); } for (let i = 0; i < 2; i++) if (!h.trinkets[i]) { const t = Object.keys(S3.chest)[0]; if (t) { h.trinkets[i] = t; S3.chest[t]--; if (!S3.chest[t]) delete S3.chest[t]; } } } }
+      { const S3 = B.S(); for (const h of S3.heroes) { if (h.out) continue; for (let g = 0; g < 20; g++) { const n = B.treeNodes(h.cls).find(x => B.treeOpen(h, x) && x.cost <= B.treePoints(h)); if (!n) break; h.tree = [...(h.tree || []), n.id]; } for (let g = 0; g < 6 && B.skillDue(h); g++) { const k = B.classSkills(h.cls).find(k => !B.heroSkills(h).includes(k)); if (!k) break; h.skills.push(k); } for (let i = 0; i < 2; i++) if (!h.trinkets[i]) { const t = Object.keys(S3.chest)[0]; if (t) { h.trinkets[i] = t; S3.chest[t]--; if (!S3.chest[t]) delete S3.chest[t]; } } } }
       nav('lamp');
       const lb = document.querySelector('[data-lamp]'); if (lb && !lb.disabled) click(lb);
       for (const bt of $$('[data-def]')) if (!bt.disabled) click(bt);
@@ -50,7 +50,7 @@ const DAYS = +process.argv[2] || 7, CHECK = (+process.argv[3] || 30) * 60e3, URL
       for (let g = 0; g < 3; g++) {
         const S2 = B.S(); const active = S2.runs.filter(r => !r.done).length, max = B.maxParties();
         if (active >= max) break;
-        const ready = S2.heroes.filter(h => !h.out && h.strain < 45).sort((a, b) => a.strain - b.strain).slice(0, 4).map(h => h.id);
+        const ready = S2.heroes.filter(h => !h.out && h.strain < 45).sort((a, b) => a.strain - b.strain).slice(0, 4).sort((a, b) => (eval('CLASSES')[a.cls].reach === 'melee' ? 0 : 1) - (eval('CLASSES')[b.cls].reach === 'melee' ? 0 : 1)).map(h => h.id);
         if (ready.length < 3) break;
         let best = null;
         // past the Heart: the next depth of the Deep fog, and the deepest reached for farming

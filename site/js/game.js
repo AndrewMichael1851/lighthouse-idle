@@ -35,7 +35,7 @@ const foeDmg = d => RUN_RISK.foeDmg * RUN_RISK.dmgGrow ** (d - 1);
 
 // ---------- state ----------
 const KEY = 'brasswick-save-v2';
-function hero(id, name, cls, quirks, lv = 1, stats, skills) { const r = rng(id * 7919 + 17); return { id, name, cls, lv, xp:0, hp:1, strain:0, quirks:quirks || [], trinkets:[null, null], perks:[], tree:[], stats:stats || rollStats(cls, r), skills:skills || [rollSkill(cls, r)], out:false }; }
+function hero(id, name, cls, quirks, lv = 1, stats, skills) { const r = rng(id * 7919 + 17); return { id, name, cls, lv, xp:0, hp:1, strain:0, quirks:quirks || [], trinkets:[null, null], perks:[], tree:[], load:[], stats:stats || rollStats(cls, r), skills:skills || [rollSkill(cls, r)], out:false }; }
 // A hero's stats: rolled once, leaning toward the class.
 function rollStats(cls, r) { const [a, b] = STAT_RULES.roll, lean = STAT_LEAN[cls] || {}; return Object.fromEntries(Object.keys(STATS).map(k => [k, Math.min(STAT_RULES.max, a + Math.floor(r() * (b - a + 1)) + (lean[k] || 0))])); }
 const classSkills = cls => Object.keys(SKILLS).filter(k => SKILLS[k].cls === cls);
@@ -51,12 +51,12 @@ function fresh() {
     gear:{ weapon:0, armour:0 }, lamp:0, cleared:{}, beacons:{}, runs:[], runId:1,
     recruits:[], recruitAt:0, def:{ cannons:0, walls:0 },
     storm:{ next:0, count:0, held:0, sim:null, last:null }, damaged:{},
-    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady', chart:{}, fold:{}, board:{ list:[], next:0, done:0, seq:1 }, deep:{ best:0, kit:0, pick:1, clears:0 } };
+    goal:0, retreat:'late', st:{ runs:0, collected:0, rooms:0, storms:0, quay:0 }, chest:{}, keep:{}, proj:{}, works:null, order:'steady', chart:{}, fold:{}, board:{ list:[], next:0, done:0, seq:1 }, deep:{ best:0, kit:0, pick:1, clears:0 }, lastRun:0 };
 }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || S.v !== 2) S = fresh();
-else { const f = fresh(); for (const k in f) if (S[k] === undefined) S[k] = f[k]; for (const x of BUILDINGS) if (!S.b[x.id]) S.b[x.id] = f.b[x.id]; for (const h of S.heroes) { if (!h.trinkets) h.trinkets = [null, null]; if (!h.perks) h.perks = []; if (!h.tree) h.tree = []; const r = rng(h.id * 7919 + 17); if (!h.stats) h.stats = (h.id <= 4 && START_STATS[h.id]) ? { ...START_STATS[h.id] } : rollStats(h.cls, r); if (!h.skills) h.skills = [rollSkill(h.cls, r)]; } }
+else { const f = fresh(); for (const k in f) if (S[k] === undefined) S[k] = f[k]; for (const x of BUILDINGS) if (!S.b[x.id]) S.b[x.id] = f.b[x.id]; for (const h of S.heroes) { if (!h.trinkets) h.trinkets = [null, null]; if (!h.perks) h.perks = []; if (!h.tree) h.tree = []; if (!h.load) h.load = []; const r = rng(h.id * 7919 + 17); if (!h.stats) h.stats = (h.id <= 4 && START_STATS[h.id]) ? { ...START_STATS[h.id] } : rollStats(h.cls, r); if (!h.skills) h.skills = [rollSkill(h.cls, r)]; } }
 // The Deep fog: a tile made on demand for each depth, kept in TM so runs, the planner and reports treat it like any other.
 // Depth tiles are not on the chart (TILES), so they never count toward charted tiles, marks, mastery or storms.
 function deepTile(n) {
@@ -206,7 +206,7 @@ function recover(ms) {
 
 // ---------- heroes ----------
 // Quirks and trinkets share effect keys, so every modifier reads both.
-const qOf = h => [...h.quirks.map(q => QUIRKS[q]), ...(h.trinkets || []).map(t => t && TRINKETS[t]), ...treeFx(h), ...heroSkills(h).map(k => SKILLS[k]), statFx(h)].filter(Boolean);
+const qOf = h => [...h.quirks.map(q => QUIRKS[q]), ...(h.trinkets || []).map(t => t && TRINKETS[t]), ...treeFx(h), ...activeSkills(h).map(k => SKILLS[k]), statFx(h)].filter(Boolean);
 // Skill trees: nodes per class, built from TREES. h.tree holds the ids bought (branch id + rank).
 const treeNodes = cls => (TREES[cls] || []).flatMap(b => TREE.costs.map((cost, i) => ({ id:b.id + (i + 1), branch:b, rank:i + 1, cost, prev:i ? b.id + i : null, top:i === TREE.costs.length - 1 })));
 const treeHas = (h, id) => (h.tree || []).includes(id);
@@ -221,7 +221,14 @@ const treeDue = h => treeNodes(h.cls).some(n => treeOpen(h, n) && n.cost <= tree
 const mainStat = cls => Object.keys(STAT_LEAN[cls] || { brawn:1 })[0];
 const statOf = (h, k) => Math.min(STAT_RULES.max, ((h.stats || {})[k] || 5) + (k === mainStat(h.cls) ? Math.floor(h.lv / STAT_RULES.every) : 0));
 const statFx = h => { const b = statOf(h, 'brawn') - 5, w = statOf(h, 'wits') - 5, n = statOf(h, 'nerve') - 5; return { atk:b * STAT_RULES.brawn, hp:b * STAT_RULES.brawn, loot:w * STAT_RULES.loot, strain:-n * STAT_RULES.nerve }; };
-const skillDue = h => h.lv >= SKILL_SECOND && (h.skills || []).length < 2 && classSkills(h.cls).some(k => !heroSkills(h).includes(k));
+// Skills learned: one at hire, then one chosen at each SKILL_LEARN level. A run takes LOADOUT of them (h.load, else the first known).
+const skillPicks = h => SKILL_LEARN.filter(l => h.lv >= l).length;
+const skillDue = h => (h.skills || []).length < skillPicks(h) && classSkills(h.cls).some(k => !heroSkills(h).includes(k));
+const nextLearn = h => SKILL_LEARN.find(l => l > h.lv);
+function activeSkills(h) {
+  const known = heroSkills(h).filter(k => SKILLS[k]), pickd = (h.load || []).filter(k => known.includes(k));
+  return [...new Set([...pickd, ...known])].slice(0, LOADOUT);
+}
 // Perk tiers this hero has reached but not chosen yet.
 function qMod(h, key, type) { let m = 0; for (const q of qOf(h)) if (q[key] && (!q.where || q.where.includes(type))) m += q[key]; return m; }
 function partyMod(hs, key, type) { let m = 0; for (const h of hs) for (const q of qOf(h)) if (q.party && q[key] && (!q.where || q.where.includes(type))) m += q[key]; return m; }
@@ -273,96 +280,137 @@ const runOn = id => S.runs.find(r => r.tile === id && !r.done);
 
 // ---------- expeditions ----------
 // The whole run is rolled when the party sets out, so it plays the same whether you watch or not.
-function simRun(tile, ids, sup, order, seed) {
-  const r = rng(seed), T = TYPES[tile.type], d = tile.d, O = ORDERS[order] || ORDERS.steady;
+// ids are the party in rank order, 1 first. Knocked-down heroes drop out and the rest shuffle forward.
+// rec: also record every blow as a beat for the run scene (the planner's odds leave it off).
+function simRun(tile, ids, sup, order, seed, rec) {
+  const r = rng(seed), fr = rng(seed ^ 0x5bd1e995), T = TYPES[tile.type], d = tile.d, O = ORDERS[order] || ORDERS.steady;
   // the tide: this run's foes are a little stronger or weaker than usual
   const z = clamp(Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()), -2.2, 2.2), tide = Math.exp(RUN_RISK.sigma * z);
-  const hs = ids.map(id => { const h = heroById(id); return { id, h, hp:maxHp(h) * h.hp, max:maxHp(h), strain:h.strain, down:false, xp:0 }; });
+  const hs = ids.map(id => { const h = heroById(id); return { id, h, hp:maxHp(h) * h.hp, max:maxHp(h), strain:h.strain, down:false, xp:0, sk:activeSkills(h) }; });
   const roles = hs.map(x => x.h.cls);
   const strainMult = 1 - (roles.includes('chaplain') ? 0.2 : 0) + partyMod(hs.map(x => x.h), 'strain', tile.type);
   const oilUse = Math.max(0.2, 1 - (roles.includes('lamplighter') ? 0.3 : 0) + partyMod(hs.map(x => x.h), 'oil', tile.type) - projFx('oil') - hs.reduce((s, x) => s + (statOf(x.h, 'wits') - 5) * STAT_RULES.oil, 0)) * (1 + OIL_DEPTH * (d - 1));
-  const warden = roles.includes('warden') ? 0.85 : 1;
-  // skills: party totals for the run triggers, plus who has which
-  const SK = {}; for (const x of hs) for (const id of heroSkills(x.h)) { const s = SKILLS[id]; if (s) for (const [kk, v] of Object.entries(s)) if (typeof v === 'number') SK[kk] = (SK[kk] || 0) + v; }
-  const has = (x, id) => heroSkills(x.h).includes(id), fn = x => x.h.name.split(' ')[0];
-  const who = key => hs.find(x => !x.down && heroSkills(x.h).some(id => SKILLS[id] && SKILLS[id][key]));
-  let flares = SK.flare || 0, powder = SK.powder || 0, holds = SK.hold || 0, calms = SK.calm ? 1 : 0, dredge = SK.dredge || 0;
-  const knock = (x, lines) => { if (holds > 0 && who('hold')) { holds--; x.hp = 1; lines.push(['good', `${fn(who('hold'))} held the line. ${fn(x)} stayed on their feet.`]); return false; } x.hp = 0; x.down = true; return true; };
+  // ranks: where each living hero stands right now (1 to 4)
+  const live = () => hs.filter(x => !x.down), rankOf = x => live().indexOf(x) + 1;
+  const canUse = (x, id) => { const s = SKILLS[id]; return !x.down && x.sk.includes(id) && (!s.ranks || s.ranks.includes(rankOf(x))); };
+  // skills: party totals for the run triggers, plus who has which (rank-bound skills are checked when they fire)
+  const SK = {}; for (const x of hs) for (const id of x.sk) { const s = SKILLS[id]; if (s) for (const [kk, v] of Object.entries(s)) if (typeof v === 'number') SK[kk] = (SK[kk] || 0) + v; }
+  const has = (x, id) => x.sk.includes(id), fn = x => x.h.name.split(' ')[0];
+  const who = key => hs.find(x => !x.down && x.sk.some(id => SKILLS[id] && SKILLS[id][key] && canUse(x, id)));
+  let flares = SK.flare || 0, powder = SK.powder || 0, holds = SK.hold || 0, calms = SK.calm ? 1 : 0, dredge = SK.dredge || 0, revives = SK.revive ? 1 : 0;
   const wits = Math.max(...hs.map(x => statOf(x.h, 'wits'))) - 5;
   const stars = starsOf(tile.id), deepM = tile.deep ? kitM() : 1; // the deep kit: keepers stronger in the deep, as foes softer
-  const loot = {}, events = [], rt = (tile.rt || roomTime(d)) * (stars >= 5 ? 1 - MASTERY.quick : 1);
+  const loot = {}, events = [], beats = [], rt = (tile.rt || roomTime(d)) * (stars >= 5 ? 1 - MASTERY.quick : 1);
   const lootMult = (1 + 0.35 * (d - 1)) * (1 + stars * MASTERY.loot);
   let oil = sup.oil, rations = sup.ration, bands = sup.bandage, tonics = sup.tonic || 0, used = { oil:0, ration:0, bandage:0, tonic:0 };
-  const up = hs.filter(x => !x.down);
+  let room = 0, dark = false, foe = null;
+  // a beat: one moment of the scene, with every hero's health, strain and state after it
+  const bark = (key, x) => { const l = BARKS[key]; return l && x ? [x.id, pick(fr, l)] : null; };
+  const beat = (k, c, o = {}) => { if (rec) beats.push({ r:room + 1, k, c, dk:dark ? 1 : 0, oil:Math.max(0, Math.round(oil * 10) / 10), f:foe ? [foe.n, clamp(Math.round(foe.hp / foe.max * 100), 0, 100), foe.boss ? 1 : 0] : null, h:hs.map(x => [clamp(Math.round(x.hp / x.max * 100), 0, 100), Math.round(x.strain), x.down ? 1 : 0]), ...o }); };
+  const knock = (x, lines) => { const hd = holds > 0 && who('hold'); if (hd) { holds--; x.hp = 1; lines.push(['good', `${fn(hd)} held the line. ${fn(x)} stayed on their feet.`]); beat('skill', `${fn(hd)} held the line.`, { a:hd.id, s:SKILLS.hold.name, b:[hd.id, 'Not while I stand.'] }); return false; } x.hp = 0; x.down = true; return true; };
   const addStrain = (x, n) => { x.strain = clamp(x.strain + n * RUN_RISK.strain * O.strain * (1 - chartFx('strain')) * (1 - stars * MASTERY.strain) * Math.max(0.2, strainMult + qMod(x.h, 'strain', tile.type)), 0, 100); if (x.strain >= 100 && !x.down) { x.down = true; return true; } return false; };
   const roll = (k, n) => { const m = n * O.loot * (['salvage', 'brass'].includes(k) ? 1 + (SK.tinker || 0) : 1) * (k === 'relic' || k === 'essence' ? 1 : lootMult) * (0.7 + r() * 0.6); let v = m >= 1 ? Math.round(m) : (r() < m ? 1 : 0); if (v > 0) loot[k] = (loot[k] || 0) + v; };
   const findMult = 1 + projFx('loot') + hs.reduce((s, x) => s + qMod(x.h, 'loot', tile.type), 0) + (roles.includes('diver') && ['cove', 'wreck'].includes(tile.type) ? 0.25 : 0);
+  // a hero's blow: melee classes hit half as hard from ranks 3 and 4; Long shot hits harder from there
+  const hitOf = x => atk(x.h, tile.type) * (CLASSES[x.h.cls].reach === 'melee' && rankOf(x) > 2 ? RANK.meleeBack : 1) * (canUse(x, 'snipe') ? 1 + SKILLS.snipe.snipe : 1);
   const kinds = [];
   for (let i = 0; i < tile.rooms; i++) {
     if (i === tile.rooms - 1) kinds.push(tile.boss ? 'boss' : 'fight');
     else if (i === 0) kinds.push(r() < 0.75 ? 'fight' : 'find');
     else { const x = r(); kinds.push(x < 0.48 ? 'fight' : x < 0.63 ? 'trap' : x < 0.83 ? 'find' : 'camp'); }
   }
-  let ok = true, room = 0;
+  let ok = true;
   for (; room < kinds.length; room++) {
-    const k = kinds[room], live = hs.filter(x => !x.down), lines = [];
-    if (!live.length) { ok = false; break; }
+    const k = kinds[room], lines = [];
+    if (!live().length) { ok = false; break; }
     // light
-    let dark = false;
-    if (oil >= oilUse) { oil -= oilUse; used.oil += oilUse; } else if (flares > 0) { flares--; lines.push(['good', `${fn(who('flare') || hs[0])} lit a flare.`]); } else { dark = true; }
-    const darkM = dark ? 1.6 : 1, dm = x => dark && !has(x, 'breath') ? 1.6 : 1;
+    let flared = null;
+    dark = false;
+    if (oil >= oilUse) { oil -= oilUse; used.oil += oilUse; } else if (flares > 0) { flares--; flared = who('flare') || hs[0]; lines.push(['good', `${fn(flared)} lit a flare.`]); } else { dark = true; }
+    const dm = x => dark && !has(x, 'breath') ? 1.6 : 1;
     for (const x of hs) if (!x.down) addStrain(x, RUN_RISK.walk * dm(x));
     if (dark && room === 0) lines.push(['bad', 'There was no oil to spare. The party went in dark.']);
+    beat('walk', flared ? `${fn(flared)} struck a flare. The dark stepped back.` : dark ? 'The oil is gone. They go on in the dark.' : room === 0 ? 'The fog closed behind them.' : pick(fr, ['They pressed on.', 'Deeper in, the walls sweat salt.', 'Somewhere ahead, water drips.', 'They kept to the lamp’s circle.']),
+      flared ? { a:flared.id, s:SKILLS.flare.name, b:[flared.id, 'Stay in my light.'] } : dark ? { b:bark('dark', pick(fr, live())) } : {});
     if (k === 'fight' || k === 'boss') {
-      let ehp = foeHp(d) * tide / deepM * (k === 'boss' ? RUN_RISK.bossHp : 0.8 + r() * 0.5) * (['cove', 'wreck'].includes(tile.type) ? 1 - Math.min(0.5, SK.undertow || 0) : 1), rounds = 0, edmg = foeDmg(d) * tide / deepM * (k === 'boss' ? 1.5 : 1);
-      const most = k === 'boss' ? RUN_RISK.bossRounds : RUN_RISK.rounds, partyAtk = () => hs.filter(x => !x.down).reduce((s, x) => s + atk(x.h, tile.type), 0);
-      let pins = SK.pin ? 1 : 0;
+      let ehp = foeHp(d) * tide / deepM * (k === 'boss' ? RUN_RISK.bossHp : 0.8 + r() * 0.5) * (['cove', 'wreck'].includes(tile.type) ? 1 - Math.min(0.5, SK.undertow || 0) : 1) * (k === 'fight' ? 1 - (SK.shrapnel || 0) : 1), rounds = 0;
+      const edmg = foeDmg(d) * tide / deepM * (k === 'boss' ? 1.5 : 1) * (1 - Math.min(0.5, SK.soften || 0));
+      const most = k === 'boss' ? RUN_RISK.bossRounds : RUN_RISK.rounds, partyAtk = () => live().reduce((s, x) => s + hitOf(x), 0);
+      const name = k === 'boss' ? tile.boss : pick(r, ['something with too many teeth', 'drowned things', 'a shape in the fog', 'eyes in the dark', 'grasping weed', 'pale crabs the size of dogs']);
+      foe = { n:name, hp:Math.max(1, ehp), max:Math.max(1, ehp), boss:k === 'boss' };
+      beat('foe', k === 'boss' ? `${name} rose out of the dark.` : `${name[0].toUpperCase() + name.slice(1)} came out of the fog.`, { b:bark(k === 'boss' ? 'boss' : 'foe', live()[0]) });
+      const pinner = who('pin'), dazzler = k === 'boss' ? who('dazzle') : null;
+      let skips = (pinner ? 1 : 0) + (dazzler ? SKILLS.dazzle.dazzle : 0), wards = SK.ward && who('ward') ? 1 : 0, firstHit = true;
       // openers: free hits before the first round
-      for (const x of hs) if (!x.down) { if (has(x, 'opener')) ehp -= atk(x.h, tile.type) * SKILLS.opener.opener; if (k === 'boss' && has(x, 'volley')) { ehp -= atk(x.h, tile.type) * SKILLS.volley.volley; lines.push(['good', `${fn(x)} opened with a volley.`]); } }
-      if (k === 'fight' && powder > 0 && ehp > partyAtk() * 1.5) { powder--; ehp = 0; lines.push(['good', `${fn(who('powder') || hs[0])} lit the powder keg.`]); }
+      for (const x of live()) {
+        if (canUse(x, 'opener')) { const v = atk(x.h, tile.type) * SKILLS.opener.opener; ehp -= v; foe.hp = ehp; beat('skill', `${fn(x)} opened with a throw.`, { a:x.id, s:SKILLS.opener.name, v:Math.round(v) }); }
+        if (k === 'boss' && canUse(x, 'volley')) { const v = atk(x.h, tile.type) * SKILLS.volley.volley; ehp -= v; foe.hp = ehp; lines.push(['good', `${fn(x)} opened with a volley.`]); beat('skill', `${fn(x)} opened with a volley.`, { a:x.id, s:SKILLS.volley.name, v:Math.round(v), b:[x.id, 'Everyone down!'] }); }
+      }
+      if (dazzler) beat('skill', `${fn(dazzler)} flashed the lantern in its eyes.`, { a:dazzler.id, s:SKILLS.dazzle.name, b:[dazzler.id, 'Look at the light!'] });
+      if (k === 'fight' && powder > 0 && ehp > partyAtk() * 1.5) { powder--; ehp = 0; foe.hp = 0; const pw = who('powder') || live()[0]; lines.push(['good', `${fn(pw)} lit the powder keg.`]); beat('skill', `${fn(pw)} lit the powder keg.`, { a:pw.id, s:SKILLS.powder.name, v:0, b:[pw.id, 'Fire in the hole!'] }); }
       while (ehp > 0 && rounds < most) {
         rounds++;
-        const fighters = hs.filter(x => !x.down);
+        const fighters = live();
         if (!fighters.length) break;
-        ehp -= fighters.reduce((s, x) => s + atk(x.h, tile.type), 0) * (dark ? 0.8 : 1) * (rounds === 1 ? 1 + (SK.scatter || 0) : 1) * (0.85 + r() * 0.3);
+        const dmg = fighters.reduce((s, x) => s + hitOf(x), 0) * (dark ? 0.8 : 1) * (rounds === 1 ? 1 + (SK.scatter || 0) : 1) * (0.85 + r() * 0.3);
+        ehp -= dmg; foe.hp = Math.max(0, ehp);
+        beat('strike', `The party struck for ${Math.round(dmg)}.`, { a:'party', v:Math.round(dmg) });
         if (ehp <= 0) break;
-        if (pins > 0) { pins--; continue; }
-        const front = fighters.filter(x => CLASSES[x.h.cls].line === 'front');
-        const tgt = front.length && r() < 0.7 ? pick(r, front) : pick(r, fighters);
-        tgt.hp -= edmg * O.dmg * (0.8 + r() * 0.4) * warden * Math.max(0.5, 1 + qMod(tgt.h, 'guard', tile.type)) * (CLASSES[tgt.h.cls].line === 'back' ? 1 - Math.min(0.5, SK.shield || 0) : 1);
-        if (tgt.hp <= 0 && knock(tgt, lines)) { addStrain(tgt, 15); lines.push(['bad', `${fn(tgt)} was knocked down.`]); }
+        if (skips > 0) { skips--; if (pinner && rounds === 1) beat('skill', `${fn(pinner)} pinned it. It lost its blow.`, { a:pinner.id, s:SKILLS.pin.name, b:[pinner.id, 'Hold still!'] }); continue; }
+        // who the blow falls on: by rank, unless someone draws it
+        const w = fighters.map((x, i) => RANK.hit[i] || 0.05);
+        let tgt = fighters[0], roll2 = r() * w.reduce((a, b) => a + b, 0);
+        for (let i = 0; i < fighters.length; i++) if ((roll2 -= w[i]) < 0) { tgt = fighters[i]; break; }
+        const harp = firstHit && fighters.find(x => x.h.cls === 'harpooner'); if (harp) tgt = harp;
+        firstHit = false;
+        const taunter = fighters.find(x => canUse(x, 'taunt')); if (taunter && tgt !== taunter && r() < SKILLS.taunt.taunt) tgt = taunter;
+        const coverer = fighters.find(x => canUse(x, 'cover')); if (coverer && rankOf(tgt) === 2 && r() < SKILLS.cover.cover) tgt = coverer;
+        const wd = wards > 0 && rankOf(tgt) >= 3 && who('ward'); if (wd) { wards--; beat('skill', `${fn(wd)}’s ward turned the blow from ${fn(tgt)}.`, { a:wd.id, t:tgt.id, s:SKILLS.ward.name }); continue; }
+        const rk = rankOf(tgt), nearWarden = fighters.some(x => x !== tgt && x.h.cls === 'warden' && Math.abs(rankOf(x) - rk) === 1);
+        const v = edmg * O.dmg * (0.8 + r() * 0.4) * (nearWarden ? 1 - RANK.ward : 1) * Math.max(0.5, 1 + qMod(tgt.h, 'guard', tile.type)) * (rk >= 3 ? 1 - Math.min(0.5, SK.shield && who('shield') ? SK.shield : 0) : 1);
+        tgt.hp -= v;
+        let fell = false;
+        if (tgt.hp <= 0 && knock(tgt, lines)) { fell = true; addStrain(tgt, 15); lines.push(['bad', `${fn(tgt)} was knocked down.`]); }
+        beat('blow', `${name[0].toUpperCase() + name.slice(1)} hit ${fn(tgt)} for ${Math.round(v)}.`, { a:'foe', t:tgt.id, v:Math.round(v), b:fell ? [tgt.id, pick(fr, BARKS.down)] : fr() < 0.25 ? bark('hit', tgt) : null });
+        if (fell && revives > 0) { const rv = who('revive'); if (rv) { revives--; tgt.down = false; tgt.hp = tgt.max * SKILLS.lifeline.revive; lines.push(['good', `${fn(rv)} hauled ${fn(tgt)} back up.`]); beat('skill', `${fn(rv)} hauled ${fn(tgt)} back to their feet.`, { a:rv.id, t:tgt.id, s:SKILLS.lifeline.name, b:[rv.id, 'Up you get!'] }); } }
       }
-      const name = k === 'boss' ? tile.boss : pick(r, ['something with too many teeth', 'drowned things', 'a shape in the fog', 'eyes in the dark', 'grasping weed', 'pale crabs the size of dogs']);
-      for (const x of hs) if (!x.down || x.hp > 0) if (addStrain(x, (4 + 3 * Math.min(rounds, 8) ** 0.8) * dm(x) * (k === 'boss' ? 1.6 : 1))) lines.push(['bad', `${x.h.name.split(' ')[0]} is shaken and stops fighting.`]);
+      for (const x of hs) if (!x.down || x.hp > 0) if (addStrain(x, (4 + 3 * Math.min(rounds, 8) ** 0.8) * dm(x) * (k === 'boss' ? 1.6 : 1))) { lines.push(['bad', `${fn(x)} is shaken and stops fighting.`]); beat('down', `${fn(x)} is shaken and stops fighting.`, { t:x.id, b:[x.id, pick(fr, BARKS.break)] }); }
       if (ehp <= 0) {
         roll('coins', (k === 'boss' ? 25 : 5) * (1 + d * 0.2)); for (const [lk, n] of Object.entries(T.loot)) if (lk === 'coins') roll(lk, n);
         if (d >= 5) roll('essence', 0.05 * (d - 3) * (1 + chartFx('essence')));
         if (k === 'boss') { roll('essence', (2 + d * 0.6) * (1 + chartFx('essence'))); roll('relic', 0.6); }
         lines.unshift([k === 'boss' ? 'good' : '', k === 'boss' ? `The party brought down ${name}.` : rounds ? `Fought off ${name} in ${rounds} ${rounds === 1 ? 'blow' : 'blows'}.` : `Felled ${name} before it could strike.`]);
-        if (SK.rally) for (const x of hs) if (!x.down) x.strain = Math.max(0, x.strain - SK.rally);
-      } else { lines.unshift(['bad', `Could not break ${name}.`]); ok = false; }
-      if (SK.mend) { const hurt = hs.filter(x => !x.down).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (hurt) hurt.hp = Math.min(hurt.max, hurt.hp + hurt.max * SK.mend); }
-      if (bands > 0) for (const x of hs) if (!x.down && x.hp < x.max * 0.4 && bands > 0) { bands--; used.bandage++; x.hp = Math.min(x.max, x.hp + x.max * 0.4); }
+        if (SK.rally) for (const x of live()) x.strain = Math.max(0, x.strain - SK.rally);
+        if (k === 'boss' && SK.litany && who('litany')) { for (const x of live()) x.strain = Math.max(0, x.strain - SK.litany); lines.push(['good', `${fn(who('litany'))} led a litany. Strain −${SK.litany}.`]); }
+        foe = null;
+        beat('win', k === 'boss' ? `The party brought down ${name}.` : `They broke ${name}.`, { b:bark('win', pick(fr, live().length ? live() : hs)) });
+      } else { lines.unshift(['bad', `Could not break ${name}.`]); ok = false; beat('lose', `They could not break ${name}.`); foe = null; }
+      if (SK.mend) { const hurt = live().sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (hurt) hurt.hp = Math.min(hurt.max, hurt.hp + hurt.max * SK.mend); }
+      if (bands > 0) for (const x of hs) if (!x.down && x.hp < x.max * 0.4 && bands > 0) { bands--; used.bandage++; x.hp = Math.min(x.max, x.hp + x.max * 0.4); beat('heal', `${fn(x)} bound a wound.`, { t:x.id }); }
     } else if (k === 'trap' && dredge > 0) {
       dredge--; for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 1.5 * findMult * (1 + (SK.find || 0)));
-      lines.push(['good', `${fn(who('dredge') || live[0])} dived under the trap and came up with a find.`]);
+      const dv = who('dredge') || live()[0];
+      lines.push(['good', `${fn(dv)} dived under the trap and came up with a find.`]);
+      beat('find', `${fn(dv)} dived under a trap and came up with a find.`, { a:dv.id, s:SKILLS.dredge.name });
     } else if (k === 'trap') {
-      const x = pick(r, live);
-      if (r() < Math.min(0.9, 0.3 + (SK.trap || 0) + wits * STAT_RULES.trap)) lines.push(['', `${x.h.name.split(' ')[0]} spotted a rotten floor in time.`]);
-      else { x.hp -= foeDmg(d) * tide / deepM * 1.4 * O.dmg; if (x.hp <= 0) knock(x, lines); addStrain(x, 8 * dm(x)); lines.push(['bad', `${x.h.name.split(' ')[0]} ${pick(r, ['fell through rotten boards', 'was caught by a snapping line', 'breathed something foul'])}.`]); }
+      const x = pick(r, live());
+      if (r() < Math.min(0.9, 0.3 + (SK.trap || 0) + wits * STAT_RULES.trap)) { lines.push(['', `${fn(x)} spotted a rotten floor in time.`]); beat('spot', `${fn(x)} spotted a rotten floor in time.`, { a:x.id, b:[x.id, 'Careful. Step where I step.'] }); }
+      else { const v = foeDmg(d) * tide / deepM * 1.4 * O.dmg; x.hp -= v; if (x.hp <= 0) knock(x, lines); addStrain(x, 8 * dm(x)); const what = pick(r, ['fell through rotten boards', 'was caught by a snapping line', 'breathed something foul']); lines.push(['bad', `${fn(x)} ${what}.`]); beat('trap', `${fn(x)} ${what}.`, { t:x.id, v:Math.round(v), b:bark('hit', x) }); }
     } else if (k === 'find') {
       for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 1.5 * findMult * (1 + (SK.find || 0)));
       if (SK.pearl) roll('coins', 8 * SK.pearl * (1 + d * 0.3));
-      for (const x of live) x.strain = Math.max(0, x.strain - 3);
-      lines.push(['good', pick(r, ['Found a sealed sea chest.', 'Picked over a drowned storehouse.', 'Found a dry corner full of useful things.', 'Pulled a bundle from the weed.'])]);
+      for (const x of live()) x.strain = Math.max(0, x.strain - 3);
+      const t = pick(r, ['Found a sealed sea chest.', 'Picked over a drowned storehouse.', 'Found a dry corner full of useful things.', 'Pulled a bundle from the weed.']);
+      lines.push(['good', t]); beat('find', t, { b:bark('find', pick(fr, live())) });
     } else {
-      const vig = SK.vigil || 0, heal = 0.25 * (1 + (SK.campheal || 0));
-      if (rations >= live.length) { rations -= live.length; used.ration += live.length; for (const x of live) { x.strain = Math.max(0, x.strain - 15 - vig); x.hp = Math.min(x.max, x.hp + x.max * heal); } lines.push(['good', `Made camp and ate. Strain −${15 + vig}.`]); }
-      else { for (const x of live) { x.strain = Math.max(0, x.strain - 5 - vig); if (SK.campheal) x.hp = Math.min(x.max, x.hp + x.max * 0.1); } lines.push(['', `Made a cold camp with nothing to eat. Strain −${5 + vig}.`]); }
+      const vig = SK.vigil || 0, heal = 0.25 * (1 + (SK.campheal || 0)), lv = live();
+      if (SK.kindle && who('kindle')) { oil += SK.kindle * oilUse; }
+      if (rations >= lv.length) { rations -= lv.length; used.ration += lv.length; for (const x of lv) { x.strain = Math.max(0, x.strain - 15 - vig); x.hp = Math.min(x.max, x.hp + x.max * heal); } lines.push(['good', `Made camp and ate. Strain −${15 + vig}.`]); beat('camp', `They made camp and ate. Strain −${15 + vig}.`, { v:15 + vig, b:bark('camp', pick(fr, lv)) }); }
+      else { for (const x of lv) { x.strain = Math.max(0, x.strain - 5 - vig); if (SK.campheal) x.hp = Math.min(x.max, x.hp + x.max * 0.1); } lines.push(['', `Made a cold camp with nothing to eat. Strain −${5 + vig}.`]); beat('camp', `A cold camp with nothing to eat. Strain −${5 + vig}.`, { v:5 + vig, b:bark('cold', pick(fr, lv)) }); }
     }
     for (const x of hs) if (!x.down) x.xp += 6 * d * O.xp * (1 + (SK.bless || 0));
-    if (calms > 0) { const x = hs.find(y => !y.down && y.strain >= 60); if (x) { calms--; x.strain -= SKILLS.calm.calm; lines.push(['good', `${fn(who('calm') || x)} spoke a calm word to ${fn(x)}.`]); } }
-    if (tonics > 0) for (const x of hs) if (!x.down && x.strain >= 70 && tonics > 0) { tonics--; used.tonic++; x.strain -= 30; lines.push(['', `${x.h.name.split(' ')[0]} took a calming tonic.`]); }
+    if (calms > 0) { const x = hs.find(y => !y.down && y.strain >= 60); const cw = who('calm'); if (x && cw) { calms--; x.strain -= SKILLS.calm.calm; lines.push(['good', `${fn(cw)} spoke a calm word to ${fn(x)}.`]); beat('skill', `${fn(cw)} spoke a calm word to ${fn(x)}.`, { a:cw.id, t:x.id, s:SKILLS.calm.name, b:[cw.id, 'Breathe. I have you.'] }); } }
+    if (tonics > 0) for (const x of hs) if (!x.down && x.strain >= 70 && tonics > 0) { tonics--; used.tonic++; x.strain -= 30; lines.push(['', `${fn(x)} took a calming tonic.`]); beat('heal', `${fn(x)} took a calming tonic.`, { t:x.id }); }
     // the room's loot for the room type
     if (k !== 'find') for (const [lk, n] of Object.entries(T.loot)) if (lk !== 'coins') roll(lk, n * 0.5 * findMult);
     events.push({ at:(room + 1) * rt, room:room + 1, lines, strain:Object.fromEntries(hs.map(x => [x.id, Math.round(x.strain)])) });
@@ -370,7 +418,7 @@ function simRun(tile, ids, sup, order, seed) {
     const downs = hs.filter(x => x.down).length;
     const turn = O.downs === 'one' ? 1 : O.downs === 'half' ? Math.ceil(hs.length / 2) : Math.max(1, hs.length - 1);
     if (room < kinds.length - 1 && (downs >= turn || hs.some(x => !x.down && x.strain >= O.retreat))) {
-      ok = false; events[events.length - 1].lines.push(['bad', 'The party turned back.']); room++; break;
+      ok = false; events[events.length - 1].lines.push(['bad', 'The party turned back.']); beat('back', 'The party turned back.', { b:bark('back', live()[0]) }); room++; break;
     }
   }
   const done = ok && room >= kinds.length;
@@ -395,7 +443,8 @@ function simRun(tile, ids, sup, order, seed) {
   if (done && firstClear(tile)) { roll('coins', 30 * d ** 1.5); for (const [lk, n] of Object.entries(T.loot)) roll(lk, n * 3); if (tile.deep) { roll('essence', DEEP.essence * tile.deep); if (tile.boss) roll('relic', 1); } }
   for (const k in used) used[k] = Math.ceil(used[k]);
   const trinket = done ? rollTrinket(tile, r) : null;
-  return { done, back, events, loot, used, quirks, trinket,
+  if (rec) beat('end', done ? pick(fr, ['They came home with the fog behind them.', 'The lamp led them home.']) : 'They came home, whole if not victorious.', { done:done ? 1 : 0 });
+  return { done, back, events, loot, used, quirks, trinket, rt, beats:rec ? beats : undefined,
     heroes:Object.fromEntries(hs.map(x => [x.id, { strain:Math.round(x.strain), hp:clamp(x.hp / x.max, 0.1, 1), xp:x.xp }])) };
 }
 // A cleared run may bring a trinket home. A guardian always gives up its own the first time.
@@ -427,7 +476,7 @@ function sendRun(tileId, ids, sup, order = S.order) {
   for (const k in sup) if (have(k) < sup[k]) return toast(`Not enough ${RES[k].name.toLowerCase()}`);
   const seed = (now() ^ (S.runId * 2654435761)) >>> 0;
   if (ORDERS[order]) S.order = order;
-  const o = simRun(tile, ids, sup, S.order, seed);
+  const o = simRun(tile, ids, sup, S.order, seed, true);
   for (const k in sup) add(k, -sup[k]);
   // unused supplies come home
   const back = {}; for (const k in sup) back[k] = Math.max(0, sup[k] - (o.used[k] || 0));
@@ -460,6 +509,9 @@ function collect(run) {
   if (first && tile.boss && !tile.deep) { S.beacons[run.tile] = true; beacon = true; }
   if (first && run.tile === STORM.start && !S.storm.next) S.storm.next = now() + STORM.first * 1000;
   S.runs = S.runs.filter(r => !r.done || r === run).slice(-30);
+  // beats are only kept for the latest few homecomings, so the save stays small
+  S.runs.filter(r => r.done && r !== run).forEach(r => { if (r.o) delete r.o.beats; });
+  if (run.o.beats) S.lastRun = run.id;
   return { run, first, beacon, ups, star, adv };
 }
 
@@ -761,18 +813,129 @@ function goalPanel() {
     <p class="goal-text">${esc(g.text)}</p><div class="row between">${costHtml(g.reward).replace('class="cost"', 'class="cost reward"')}
     ${done ? '<button class="bw-btn primary" data-claim>Claim</button>' : ''}</div></div>`;
 }
+// ---------- the run scene ----------
+// Shadow play: every figure is black ink with a lamplit rim on its upper left; only lamps, glass and eyes glow.
+// Shapes live in data.js (SILHOUETTES, FOE_SIL). flip mirrors a foe so it faces the party.
+const silCache = {};
+function silSvg(shape, scale, flip) {
+  const paths = shape.d.map(d => `<path d="${d}"/>`).join('');
+  const lights = (shape.lights || []).map(([k, x, y, r]) => k === 'glow' ? `<g class="bw-flicker"><circle class="bw-sil-halo" cx="${x}" cy="${y}" r="${r * 2.2}"/><circle class="bw-sil-lamp" cx="${x}" cy="${y}" r="${r * 0.45}"/></g>`
+    : `<circle class="${k === 'eye' ? 'bw-sil-eye' : 'bw-sil-glass'}" cx="${x}" cy="${y}" r="${r}"/>`).join('');
+  return `<g transform="scale(${scale})${flip ? ' translate(80 0) scale(-1 1)' : ''}"><g class="bw-sil-rim" transform="translate(-2.2 -1.2)">${paths}</g><g class="bw-sil-ink">${paths}</g>${lights}</g>`;
+}
+function sil(cls) {
+  const id = 'h' + cls; if (silCache[id]) return silCache[id];
+  const opts = SILHOUETTES[cls] || SILHOUETTES.harpooner, shape = opts[SIL_PICK[cls] || 0] || opts[0], s = 0.74;
+  return (silCache[id] = { svg:silSvg(shape, s, false), w:80 * s, h:120 * s });
+}
+function foeSil(name, boss) {
+  const m = FOE_SIL_MATCH.find(([w]) => (name || '').includes(w)), key = boss ? 'boss' : m ? m[1] : 'drowned', id = 'f' + key;
+  if (silCache[id]) return silCache[id];
+  const s = boss ? 1.1 : 0.85;
+  return (silCache[id] = { svg:silSvg(FOE_SIL[key], s, true), w:80 * s, h:120 * s });
+}
+const STAGE = { w:360, h:180, floor:160, beat:900 };
+const stageX = i => 204 - i * 60; // rank 1 at index 0 stands nearest the foe
+// The frames of a run: its beats, or for runs rolled before the scene existed, one plain frame per log line.
+function stageFrames(r) {
+  if (r.o.beats && r.o.beats.length) return r.o.beats;
+  return r.o.events.flatMap(e => e.lines.map(([c, l]) => ({ r:e.room, k:'walk', c:l, h:r.ids.map(id => [100, e.strain[id] || 0, 0]) })));
+}
+function stageHtml(r, key) {
+  const hs = r.ids.map(heroById).filter(Boolean);
+  // backlit fog, then black arches with the fog showing through, then the dark, then the figures in ink
+  const fl = STAGE.floor, arches = Array.from({ length:10 }, (_, i) => { const x = i * 44 - 8; return `<path class="bw-stage-arch" fill-rule="evenodd" d="M${x} 0h44v${fl}h-44zM${x + 7} ${fl}V74a15 15 0 0 1 30 0V${fl}z"/>`; }).join('');
+  const figs = hs.map(h => { const s = sil(h.cls); return `<g class="bw-stage-fig" data-fig="${h.id}"><g class="bw-stage-sprite">${s.svg}</g></g>`; }).join('');
+  return `<div class="bw-stage" data-stage="${key}" data-run="${r.id}"><svg viewBox="0 0 ${STAGE.w} ${STAGE.h}" aria-hidden="true">
+    <defs><radialGradient id="bg${key}" gradientUnits="userSpaceOnUse" cx="170" cy="118" r="210"><stop offset="0" style="stop-color: var(--c-fog-near)"/><stop offset=".45" style="stop-color: var(--c-fog)"/><stop offset="1" style="stop-color: var(--c-sky)"/></radialGradient><radialGradient id="gl${key}"><stop offset="0" style="stop-color: var(--c-lamp); stop-opacity: .3"/><stop offset="1" style="stop-color: var(--c-lamp); stop-opacity: 0"/></radialGradient><radialGradient id="dk${key}" gradientUnits="userSpaceOnUse" cx="150" cy="120" r="230"><stop offset="0" style="stop-color: var(--c-void); stop-opacity: 0"/><stop offset=".5" style="stop-color: var(--c-void); stop-opacity: .2"/><stop offset="1" style="stop-color: var(--c-void); stop-opacity: .95"/></radialGradient></defs>
+    <rect width="${STAGE.w}" height="${STAGE.h}" fill="url(#bg${key})"/>
+    <g class="bw-flicker"><circle class="bw-stage-glow" cx="130" cy="110" r="80" fill="url(#gl${key})"/></g>
+    <g class="bw-stage-arches">${arches}</g><rect class="bw-stage-floor" y="${fl}" width="${STAGE.w}" height="${STAGE.h - fl}"/><rect class="bw-stage-edge" y="${fl}" width="${STAGE.w}" height="1"/>
+    <rect class="bw-stage-dark" width="${STAGE.w}" height="${STAGE.h}" fill="url(#dk${key})"/>
+    <g class="bw-stage-camp" style="display: none"><g class="bw-flicker"><circle class="bw-sil-halo" cx="138" cy="${fl - 8}" r="22"/></g><path class="bw-sil-ink" d="M126 ${fl}l12-22 12 22z"/><circle class="bw-sil-lamp" cx="138" cy="${fl - 8}" r="4"/></g>
+    ${figs}<g class="bw-stage-fig" data-fig="foe"></g>
+    <rect class="bw-stage-bar" x="256" y="24" width="96" height="5" style="display: none"/><rect class="bw-stage-bar on" x="256" y="24" width="96" height="5" style="display: none"/></svg>
+    <span class="bw-stage-foe"></span><span class="bw-stage-tag" hidden>In the dark</span><div class="bw-stage-fx"></div>
+    <div class="bw-stage-cap"></div>
+    <div class="bw-stage-party">${hs.map((h, i) => `<div data-mini="${i}"><span>${esc(h.name.split(' ')[0])}</span>${bar(100, 'solid', h.name + ' health')}${bar(0, 'ok', h.name + ' strain')}</div>`).join('')}</div></div>`;
+}
+// Which frame to show and whether the party is walking. Live: each room's beats play as the run reaches the room.
+function stageAt(r, t) {
+  const F = stageFrames(r), rt = r.o.rt;
+  if (!rt || !r.o.beats || t >= r.end) return { i:F.length - 1, walk:false };
+  const el = t - r.start, room = Math.floor(el / rt) + 1, inRoom = el - (room - 1) * rt;
+  const idx = F.map((f, i) => f.r === room ? i : -1).filter(i => i >= 0);
+  if (!idx.length) { let last = 0; F.forEach((f, i) => { if (f.r < room) last = i; }); return { i:last, walk:true }; }
+  const bd = Math.min(STAGE.beat, rt * 0.85 / idx.length), n = Math.floor(inRoom / bd);
+  return { i:idx[Math.min(n, idx.length - 1)], walk:n === 0 || n >= idx.length };
+}
+// Draws one frame into a stage element, in place, so nothing re-renders and CSS motion keeps running.
+function stageDraw(el, r, i, walk) {
+  const F = stageFrames(r), f = F[i]; if (!f) return;
+  const key = i + (walk ? 'w' : '');
+  if (el.dataset.at === key) return;
+  const fresh = el.dataset.fi !== String(i); el.dataset.at = key; el.dataset.fi = i;
+  el.classList.toggle('bw-stage-walk', walk && !f.f);
+  const hs = r.ids, alive = hs.filter((id, k) => !f.h[k][2]), down = hs.filter((id, k) => f.h[k][2]), order = [...alive, ...down];
+  hs.forEach((id, k) => {
+    const g = el.querySelector(`[data-fig="${id}"]`); if (!g) return;
+    const h = heroById(id), s = sil(h ? h.cls : 'harpooner'), pos = order.indexOf(id), isDown = !!f.h[k][2];
+    let dx = 0; if (fresh) { if (f.k === 'strike' && !isDown) dx = 8; if (f.a === id) dx = 12; if (f.t === id && ['blow', 'trap'].includes(f.k)) dx = -6; }
+    g.style.transform = `translate(${stageX(pos) + dx}px, ${STAGE.floor - s.h + (isDown ? 10 : 0)}px)`;
+    g.classList.toggle('bw-down', isDown); g.classList.toggle('bw-lunge', fresh && !isDown && (f.a === id || (f.k === 'strike' && !f.a))); g.classList.toggle('bw-hit', fresh && f.t === id && ['blow', 'trap'].includes(f.k));
+    const mini = el.querySelector(`[data-mini="${k}"]`); if (mini) { const [hp, st] = f.h[k], bars = mini.querySelectorAll('.bw-bar'); bars[0].querySelector('i').style.setProperty('--v', hp + '%'); bars[1].className = `bw-bar ${strainCls(st)}`; bars[1].querySelector('i').style.setProperty('--v', st + '%'); }
+  });
+  const fg = el.querySelector('[data-fig="foe"]'), bars = el.querySelectorAll('.bw-stage-bar');
+  if (f.f) {
+    const sp = foeSil(f.f[0], f.f[2]);
+    if (fg.dataset.n !== f.f[0]) { fg.innerHTML = `<g class="bw-stage-sprite">${sp.svg}</g>`; fg.dataset.n = f.f[0]; }
+    fg.style.transform = `translate(${270 - (fresh && f.k === 'blow' ? 14 : 0) + (fresh && f.k === 'strike' ? 6 : 0)}px, ${STAGE.floor - sp.h}px)`;
+    fg.classList.toggle('bw-struck', fresh && (f.k === 'strike' || (f.k === 'skill' && !!f.v))); fg.classList.toggle('bw-lunge', fresh && f.k === 'blow'); fg.style.opacity = 1;
+    bars.forEach(b => { b.style.display = ''; }); bars[1].setAttribute('width', Math.round(96 * f.f[1] / 100));
+    el.querySelector('.bw-stage-foe').textContent = f.f[0];
+  } else { fg.style.opacity = 0; bars.forEach(b => { b.style.display = 'none'; }); el.querySelector('.bw-stage-foe').textContent = ''; }
+  el.querySelector('.bw-stage-tag').hidden = !f.dk; el.classList.toggle('bw-stage-unlit', !!f.dk);
+  el.querySelector('.bw-stage-camp').style.display = f.k === 'camp' ? '' : 'none';
+  const glow = el.querySelector('.bw-stage-glow'); if (glow) glow.setAttribute('r', f.dk ? 0 : Math.min(110, 50 + (f.oil || 0) * 6));
+  el.querySelector('.bw-stage-dark').style.opacity = f.dk ? 1 : 0.6;
+  const cap = el.querySelector('.bw-stage-cap'); cap.textContent = f.c || ''; cap.classList.toggle('bw-big', ['win', 'end', 'back'].includes(f.k) && (f.k !== 'win' || !!(F[i - 1] && F[i - 1].f && F[i - 1].f[2])));
+  if (!fresh) return;
+  // a float over whoever it's about, and a bark over whoever speaks
+  const fx = el.querySelector('.bw-stage-fx'); fx.innerHTML = '';
+  const W = el.clientWidth / STAGE.w, at = id => id === 'foe' ? 310 : stageX(order.indexOf(id)) + 32;
+  const float = (x, y, text, cls) => { fx.insertAdjacentHTML('beforeend', `<div class="bw-stage-float ${cls}" style="left:${Math.round(x * W)}px; top:${Math.round(y * W)}px">${esc(text)}</div>`); };
+  if (f.k === 'strike' && f.v) float(at('foe'), 70, `−${f.v}`, '');
+  if ((f.k === 'blow' || f.k === 'trap') && f.t) float(at(f.t), 60, `−${f.v}`, 'bad');
+  if (f.k === 'skill' && f.s) float(at(f.a), 52, f.s, 'bw-skill');
+  if (f.k === 'camp') float(140, 90, `Strain −${f.v}`, 'good');
+  if (f.k === 'heal' && f.t) float(at(f.t), 60, 'Patched up', 'good');
+  if (f.b && f.b[1] && hs.includes(f.b[0])) {
+    const x = clamp(at(f.b[0]), 80, f.f ? 150 : STAGE.w - 80), bad = ['blow', 'down', 'trap', 'back'].includes(f.k) || f.dk;
+    fx.insertAdjacentHTML('beforeend', `<div class="bw-stage-bark${bad ? ' bad' : ''}" style="left:${Math.round(x * W)}px">${f.s && f.a === f.b[0] ? `<b>${esc(f.s)}</b>` : ''}“${esc(f.b[1])}”</div>`);
+  }
+}
+// Every frame: move each stage on screen to where its run is (live), or where its replay clock is.
+function stageTick(t) {
+  for (const el of document.querySelectorAll('[data-stage]')) {
+    const r = S.runs.find(x => x.id === +el.dataset.run); if (!r || !r.o) continue;
+    if (el.dataset.stage === 'replay' && U.replay) {
+      const F = stageFrames(r), rp = U.replay;
+      if (!rp.paused) rp.pos = Math.min(F.length - 1 + 0.999, rp.pos + (t - (rp.last || t)) / STAGE.beat * rp.speed);
+      rp.last = t;
+      const i = Math.min(F.length - 1, Math.floor(rp.pos));
+      stageDraw(el, r, i, F[i] && F[i].k === 'walk');
+      if (i >= F.length - 1 && !rp.paused) { rp.paused = true; const b = document.querySelector('[data-replay="play"]'); if (b) b.textContent = 'Watch again'; }
+    } else { const s = stageAt(r, now()); stageDraw(el, r, s.i, s.walk); }
+  }
+}
 function runPanel(r) {
   const t = TM[r.tile], el = now() - r.start, back = now() >= r.end, o = r.o;
   const seen = o.events.filter(e => e.at <= el), last = seen.slice(-2).reverse();
   const hs = r.ids.map(id => heroById(id)).filter(Boolean);
   const total = r.end - r.start;
   return `<div class="bw-panel run"><div class="row between"><h3 class="bw-panel-title">${esc(t.name)}</h3><span class="bw-stat"><small>${back ? 'Home' : timer(r.end, '')}</small></span></div>
-    <svg class="strip" viewBox="0 0 330 44" aria-hidden="true"><g class="${back ? '' : 'bw-scroll'}">${Array.from({ length:16 }, (_, i) => `<path class="arch" d="M${i * 44} 44V18a14 14 0 0 1 28 0v26"/>`).join('')}</g>
-    <circle cx="144" cy="26" r="26" class="f-lamp bw-flicker" opacity=".16"/><circle cx="144" cy="26" r="12" class="f-lamp bw-flicker" opacity=".22"/>
-    ${hs.map((h, i) => `<g class="${back ? '' : 'bw-step'} fig" style="animation-delay: -${i * 150}ms"><circle cx="${120 + i * 20}" cy="24" r="3.5"/><path d="M${116 + i * 20} 40v-10a4 4 0 0 1 8 0v10z"/></g>`).join('')}
-    <rect x="143" y="25" width="3" height="4" class="f-lamp bw-flicker"/></svg>
+    ${stageHtml(r, 'r' + r.id)}
     <div class="row"><span class="bw-label">Rooms</span>${bar(seen.length / t.rooms * 100, 'solid', 'Rooms done', ` data-run="${r.id}"`)}<span class="bw-stat"><small>${seen.length}/${t.rooms}</small></span></div>
-    <ul class="bw-log">${last.length ? last.map(e => e.lines.slice(0, 1).map(([c, l]) => `<li><span class="bw-label">Room ${e.room}</span><span class="${c}">${esc(l)}</span></li>`).join('')).join('') : '<li><span class="bw-label">Start</span><span>The fog closed behind them.</span></li>'}</ul>
     ${back ? `<button class="bw-btn primary wide" data-collect="${r.id}">Welcome them home</button>` : `<div class="bw-meta"><span>${hs.map(h => esc(h.name.split(' ')[0])).join(', ')}</span><span data-way="${r.start}:${total}">${Math.round(el / total * 100)}% of the way</span></div>`}</div>`;
 }
 // The Keeper's chart: a button on the Map, and a sheet with the four branches.
@@ -1039,8 +1202,8 @@ function planSheet(s) {
   const T = TYPES[t.type];
   let h = `<h2 class="bw-title">${esc(t.name)}</h2><p class="small dim">${T.name} · danger ${t.d} · ${t.rooms} rooms · brings back ${Object.keys(T.loot).map(k => esc(RES[k].name.toLowerCase())).join(', ')}${t.boss ? ', fog essence and relics' : ''}.</p>`;
   h += heading('Who goes') + `<p class="small dim">Pick up to 4. Tap again to leave someone home. Rested heroes go farther. <button class="help" data-help="strain">What is strain?</button></p>`;
-  h += `<div class="picks">${avail.map(x => `<button class="pickh${s.sel.includes(x.id) ? ' on' : ''}" data-pick="${x.id}" aria-pressed="${s.sel.includes(x.id)}">${portrait(x)}<span>${esc(x.name.split(' ')[0])}</span><small class="dim">${esc(CLASSES[x.cls].name)} ${x.lv}</small><small class="bw-label">${CLASSES[x.cls].line === 'front' ? 'Front' : 'Back'}</small>${bar(x.strain, strainCls(x.strain), x.name + ' strain')}<small class="dim">${strainWord(x.strain)}</small></button>`).join('') || '<p class="small dim">Everyone is out.</p>'}</div>`;
-  if (sel.length) h += partyPanel(sel);
+  h += `<div class="picks">${avail.map(x => `<button class="pickh${s.sel.includes(x.id) ? ' on' : ''}" data-pick="${x.id}" aria-pressed="${s.sel.includes(x.id)}">${portrait(x)}<span>${esc(x.name.split(' ')[0])}</span><small class="dim">${esc(CLASSES[x.cls].name)} ${x.lv}</small><small class="bw-label">${CLASSES[x.cls].reach === 'melee' ? 'Melee' : 'Ranged'}</small>${bar(x.strain, strainCls(x.strain), x.name + ' strain')}<small class="dim">${strainWord(x.strain)}</small></button>`).join('') || '<p class="small dim">Everyone is out.</p>'}</div>`;
+  if (sel.length) h += orderPanel(sel) + partyPanel(sel);
   const camps = Math.max(0, t.rooms - 2) * 0.2;
   const hint = { oil:`Bring about ${need} for the whole way.`, ration:`About ${Math.max(1, Math.round(camps * Math.max(1, sel.length)))} for ${camps < 0.5 ? 'a possible camp' : 'the camps you may find'}.`, bandage:t.d >= 3 || t.boss ? 'Worth 1 or 2 here.' : 'Rarely needed this close.', tonic:t.d >= 5 || t.boss ? 'Worth 2 here.' : 'Only for long or deep runs.' };
   h += heading('What they carry') + `<div class="sup">${['oil', 'ration', 'bandage', 'tonic'].map(k => `<div class="supply"><div class="row between"><span class="small">${resIc(k)} ${esc(RES[k].name)} <span class="dim">(${fmt(have(k))})</span></span><span class="stepper"><button class="bw-btn" data-sup="${k}:-1" aria-label="Less ${esc(RES[k].name)}">−</button><b>${s.sup[k]}</b><button class="bw-btn" data-sup="${k}:1" aria-label="More ${esc(RES[k].name)}">+</button></span></div>
@@ -1055,14 +1218,30 @@ function planSheet(s) {
   h += `<button class="bw-btn primary wide" data-send ${sel.length && s.sel.length <= 4 ? '' : 'disabled'}>Send the party</button>`;
   return h;
 }
+// Marching order (rank 1 in front) and each hero's loadout: LOADOUT of their known skills, tap one to swap it in.
+function orderPanel(sel) {
+  const rows = sel.map((h, i) => {
+    const c = CLASSES[h.cls], rank = i + 1, known = heroSkills(h).filter(k => SKILLS[k]), load = activeSkills(h);
+    const weak = c.reach === 'melee' && rank > 2;
+    const chips = known.map(k => { const on = load.includes(k), sk = SKILLS[k], off = on && sk.ranks && !sk.ranks.includes(rank);
+      return `<button class="bw-chip${on ? (off ? ' bad' : ' good') : ''}" data-load="${h.id}:${k}" aria-pressed="${on}" title="${esc(sk.text)}">${esc(sk.name)}${sk.ranks ? ` <small>${sk.ranks.join('–')}</small>` : ''}</button>`; }).join('');
+    const offs = load.filter(k => SKILLS[k].ranks && !SKILLS[k].ranks.includes(rank)).map(k => SKILLS[k].name);
+    return `<div class="rankrow"><div class="row between"><span class="row"><b class="bw-stat">${rank}</b>${portrait(h)}<span class="small"><b>${esc(h.name.split(' ')[0])}</b> <span class="dim">${esc(c.name)} · ${c.reach === 'melee' ? 'melee' : 'ranged'}</span></span></span>
+      <span class="row"><button class="bw-btn" data-rank="${h.id}:-1" aria-label="Move ${esc(h.name)} forward" ${i ? '' : 'disabled'}>▲</button><button class="bw-btn" data-rank="${h.id}:1" aria-label="Move ${esc(h.name)} back" ${i < sel.length - 1 ? '' : 'disabled'}>▼</button></span></div>
+      <div class="row wrap">${chips}</div>
+      ${weak ? `<p class="small warnc">Melee from rank ${rank}: hits at half strength back here.</p>` : ''}${offs.length ? `<p class="small warnc">${esc(offs.join(' and '))} won’t work from rank ${rank}.</p>` : ''}</div>`;
+  }).join('');
+  return heading('Marching order') + `<p class="small dim">Rank 1 walks in front and takes the most blows. Melee heroes hit at half strength from ranks 3 and 4. Each hero takes ${LOADOUT} of their skills; tap one to swap it in. Small numbers are the ranks a skill works from.</p>
+    <div class="bw-panel ranks">${rows}${sel.length > 1 ? '<button class="bw-btn wide" data-autorank>Melee to the front</button>' : ''}</div>`;
+}
 // The party at a glance: who covers which job, what's missing, and the shared gear.
 function partyPanel(sel) {
   const has = c => sel.some(h => h.cls === c), front = sel.filter(h => CLASSES[h.cls].line === 'front').length;
   const perks = [...new Set(sel.map(h => h.cls))].map(c => `<span class="bw-chip good">${esc(CLASSES[c].name)}: ${esc(CLASSES[c].perk.replace(/\.$/, ''))}</span>`);
   const party = sel.flatMap(h => h.quirks.filter(q => QUIRKS[q].party).map(q => `<span class="bw-chip ${QUIRKS[q].good ? 'good' : 'bad'}">${esc(QUIRKS[q].name)}</span>`).concat(wearing(h).map(trinketChip)));
-  const skills = sel.flatMap(h => (h.skills || []).filter(k => SKILLS[k]).map(k => `<span class="bw-chip good" title="${esc(SKILLS[k].text)}">${esc(SKILLS[k].name)}</span>`));
+  const skills = sel.flatMap(h => activeSkills(h).map(k => `<span class="bw-chip good" title="${esc(SKILLS[k].text)}">${esc(SKILLS[k].name)}</span>`));
   const gaps = [];
-  if (!front) gaps.push('No front line: every blow can land on your back line.');
+  if (!sel.some(h => CLASSES[h.cls].reach === 'melee')) gaps.push('No melee hero: ranged heroes stand in front and take the blows.');
   if (!has('lamplighter')) gaps.push('No lamplighter: the lantern burns full oil.');
   if (!has('chaplain')) gaps.push('No chaplain: strain builds at full speed.');
   const g = Object.entries(GEAR).map(([k, x]) => `${x.tiers[S.gear[k]].name} ${x.name.toLowerCase()}`).join(', ');
@@ -1088,12 +1267,13 @@ function statPanel(h) {
   const main = mainStat(h.cls);
   return heading('Stats') + Object.entries(STATS).map(([k, x]) => `<div class="row"><span class="bw-label">${esc(x.name)}</span>${bar(statOf(h, k) / STAT_RULES.max * 100, 'solid', x.name)}<span class="bw-stat"><small>${statOf(h, k)}</small></span></div><p class="small dim">${esc(x.text)}${k === main ? ` Grows by 1 every ${STAT_RULES.every} levels.` : ''}</p>`).join('');
 }
-// Skills: one rolled at hire, a second chosen at SKILL_SECOND from the rest of the class's pool.
+// Skills: one rolled at hire, then one learned at each SKILL_LEARN level; LOADOUT of them go on each run.
 function skillPanel(h) {
-  const own = heroSkills(h).filter(k => SKILLS[k]);
-  let s = heading('Skills') + `<ul class="qlist">${own.map(k => `<li><span class="bw-chip good">${esc(SKILLS[k].name)}</span><span class="small dim">${esc(SKILLS[k].text)}</span></li>`).join('')}</ul>`;
-  if (skillDue(h) && !h.out) s += `<div class="perk due"><span class="bw-label">Level ${SKILL_SECOND} · choose a second skill</span>${classSkills(h.cls).filter(k => !own.includes(k)).map(k => `<div class="row between perkopt"><span class="small"><span class="bw-chip">${esc(SKILLS[k].name)}</span> ${esc(SKILLS[k].text)}</span><button class="bw-btn primary" data-skill="${h.id}:${k}">Choose</button></div>`).join('')}</div>`;
-  else if (own.length < 2) s += `<p class="small dim">A second skill at level ${SKILL_SECOND}.</p>`;
+  const own = heroSkills(h).filter(k => SKILLS[k]), load = activeSkills(h), nx = nextLearn(h);
+  let s = heading(`Skills · ${load.length} of ${own.length} taken on runs`) + `<p class="small dim">A hero takes ${LOADOUT} skills on each run. Swap them in the planner or here.${SKILLS[own[0]] ? '' : ''}</p>`;
+  s += `<ul class="qlist">${own.map(k => { const on = load.includes(k), sk = SKILLS[k]; return `<li><button class="bw-chip${on ? ' good' : ''}" data-load="${h.id}:${k}" aria-pressed="${on}" ${h.out ? 'disabled' : ''}>${esc(sk.name)}</button><span class="small dim">${esc(sk.text)}${on ? '' : ' (left at home)'}</span></li>`; }).join('')}</ul>`;
+  if (skillDue(h) && !h.out) s += `<div class="perk due"><span class="bw-label">Learn a new skill</span>${classSkills(h.cls).filter(k => !own.includes(k)).map(k => `<div class="row between perkopt"><span class="small"><span class="bw-chip">${esc(SKILLS[k].name)}</span> ${esc(SKILLS[k].text)}</span><button class="bw-btn primary" data-skill="${h.id}:${k}">Learn</button></div>`).join('')}</div>`;
+  else if (nx) s += `<p class="small dim">Learns another skill at level ${nx}.</p>`;
   return s;
 }
 function quirkText(Q) {
@@ -1135,6 +1315,15 @@ function chestPanel() {
     return `<div class="bw-panel"><div class="row between">${trinketChip(id)}<span class="bw-label">${RANKS[t.rank]}${S.chest[id] > 1 ? ` · ${S.chest[id]}` : ''}</span></div><p class="small">${quirkText(t)}</p><p class="small dim"><i>${esc(t.text)}</i></p>
       <div class="row between"><span class="small dim">Sells for ${fmt(t.val)} coins</span><button class="bw-btn" data-sellt="${id}">Sell one</button></div></div>`; }).join('');
 }
+// Watch a run again from the start, at x1, x2 or x4, with a skip to the end.
+function replaySheet(s) {
+  const r = S.runs.find(x => x.id === s.id); if (!r) return '<p class="small dim">That run has gone from the log.</p>';
+  const t = TM[r.tile], rp = U.replay || {};
+  return `<h2 class="bw-title">${esc(t.name)}</h2><p class="small dim">${r.o.done ? 'Cleared' : 'Turned back'} · ${r.o.events.length} of ${t.rooms} rooms</p>${stageHtml(r, 'replay')}
+    <div class="row"><button class="bw-btn primary" data-replay="play">${rp.paused ? 'Play' : 'Pause'}</button><button class="bw-btn" data-replay="speed" aria-label="Playback speed">×${rp.speed || 1}</button><button class="bw-btn" data-replay="skip">Skip to the end</button></div>
+    <button class="bw-btn wide" data-close>Done</button>`;
+}
+const canReplay = r => !!(r && r.o && r.o.beats && r.o.beats.length);
 function reportSheet(res) {
   const { run, first, beacon, ups } = res, t = TM[run.tile], o = run.o;
   let h = beacon ? `<div class="moment"><svg class="lantern bw-flicker" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l2 4H7z"/><rect x="8" y="7" width="8" height="9"/><path d="M10 16v3h4v-3"/></svg><h2 class="bw-title big">Beacon lit</h2><p>The fire on ${esc(t.name)} pushes the fog back for good.</p></div>`
@@ -1150,6 +1339,7 @@ function reportSheet(res) {
   if (first && t.unlock) h += `<p class="small goodc">Opened: ${esc(t.unlock)}.</p>`;
   if (res.star) h += `<div class="bw-panel found"><span class="bw-label">Mastery star ${ROMAN[res.star]} ${starPips(res.star)}</span><p class="small">${esc(t.name)}: ${tileMastery(res.star)}.</p></div>`;
   for (const a of res.adv || []) h += `<p class="small ${a.got >= a.n ? 'goodc' : ''}">Bounty: ${esc(a.text)} · ${fmt(a.got)} of ${fmt(a.n)}${a.got >= a.n ? '. Claim it on the Map.' : ''}</p>`;
+  if (canReplay(run)) h += `<button class="bw-btn wide" data-watch="${run.id}">Watch the run</button>`;
   return h + '<button class="bw-btn primary wide" data-close>Carry on</button>';
 }
 // Welcome back: a ledger of what happened while you were away, row by row.
@@ -1198,6 +1388,7 @@ function renderSheet() {
   else if (s.k === 'chart') body = chartSheet();
   else if (s.k === 'mastery') body = masterySheet();
   else if (s.k === 'help') body = strainHelp();
+  else if (s.k === 'replay') body = replaySheet(s);
   const old = el.querySelector('.sheet'), keep = old && el.dataset.k === s.k + ':' + (s.id ?? '') ? old.scrollTop : 0;
   el.dataset.k = s.k + ':' + (s.id ?? '');
   el.innerHTML = `<div class="sheet bw-panel" role="dialog" aria-modal="true"><button class="x" data-close aria-label="Close">${icon('<path d="M6 6l12 12M18 6L6 18"/>')}</button>${body}</div>`;
@@ -1294,9 +1485,11 @@ document.addEventListener('click', e => {
     openSheet({ k:'plan', id:d.plan, sel:fresh, order:S.order, sup:{ oil:Math.min(have('oil'), Math.ceil(t.rooms * (1 + OIL_DEPTH * (t.d - 1)))), ration:Math.min(have('ration'), fresh.length * (t.rooms > 4 ? 1 : 0)), bandage:Math.min(have('bandage'), t.rooms > 3 ? 2 : 0), tonic:Math.min(have('tonic'), t.d >= 5 ? 2 : 0) } });
     return;
   }
-  else if (d.pick && s && s.k === 'plan') { const id = +d.pick; s.sel = s.sel.includes(id) ? s.sel.filter(x => x !== id) : s.sel.length < 4 ? [...s.sel, id] : s.sel; renderSheet(); return; }
+  else if (d.pick && s && s.k === 'plan') { const id = +d.pick; s.sel = s.sel.includes(id) ? s.sel.filter(x => x !== id) : s.sel.length < 4 ? (CLASSES[heroById(id).cls].reach === 'melee' ? (() => { const k = s.sel.findIndex(x => CLASSES[heroById(x).cls].reach !== 'melee'); return k < 0 ? [...s.sel, id] : [...s.sel.slice(0, k), id, ...s.sel.slice(k)]; })() : [...s.sel, id]) : s.sel; renderSheet(); return; }
   else if (d.sup && s && s.k === 'plan') { const [k, n] = d.sup.split(':'); s.sup[k] = clamp(s.sup[k] + +n, 0, Math.min(have(k), 30)); renderSheet(); return; }
   else if ('send' in d && s && s.k === 'plan') { sendRun(s.id, s.sel, s.sup, s.order); U.sheet = null; renderSheet(); U.page = 'map'; }
+  else if (d.watch) { const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; U.replay = { pos:0, speed:1, paused:reduce, last:0 }; openSheet({ k:'replay', id:+d.watch, back:U.sheet }); return; }
+  else if (d.replay && U.replay) { const rp = U.replay, r = S.runs.find(x => x.id === U.sheet.id), n = r ? stageFrames(r).length : 1; if (d.replay === 'play') { if (rp.pos >= n - 1) rp.pos = 0; rp.paused = !rp.paused; rp.last = 0; } else if (d.replay === 'speed') rp.speed = rp.speed === 1 ? 2 : rp.speed === 2 ? 4 : 1; else if (d.replay === 'skip') { rp.pos = n - 1; rp.paused = true; } renderSheet(); return; }
   else if (d.collect) { const r = S.runs.find(x => x.id === +d.collect); const res = r && collect(r); if (res) { openSheet({ k:'report', res }); save(); } }
   else if ('collectall' in d) { flashAt(); let last = null; for (const r of S.runs.filter(x => !x.done && now() >= x.end)) last = collect(r) || last; save(); if (last) openSheet({ k:'report', res:last }); else closeSheet(); }
   else if ('claim' in d) { if (goalDone()) { const g = goal(); for (const [k, n] of Object.entries(g.reward)) add(k, n); S.goal++; toast('Logged. ' + Object.entries(g.reward).map(([k, n]) => `+${fmt(n)} ${RES[k].name.toLowerCase()}`).join(', ')); save(); } }
@@ -1327,6 +1520,9 @@ document.addEventListener('click', e => {
   else if (d.gear) { const k = d.gear, nx = GEAR[k].tiers[S.gear[k] + 1]; if (nx && canPay(nx.cost)) { pay(nx.cost); S.gear[k]++; toast(`${nx.name} ${GEAR[k].name.toLowerCase()} for every keeper`); save(); } }
   else if ('lamp' in d) { const nx = LAMP[S.lamp + 1]; if (nx && canPay(nx.cost)) { pay(nx.cost); S.lamp++; toast(`The ${nx.name.toLowerCase()} is lit. The beam reaches further.`); save(); } }
   else if (d.def) { const k = d.def, c = scaleCost(DEFENSES[k].base, DEFENSES[k].grow, S.def[k] + 1); if (canPay(c)) { pay(c); S.def[k]++; save(); } }
+  else if (d.rank && s && s.k === 'plan') { const [id, dir] = d.rank.split(':').map(Number), i = s.sel.indexOf(id), j = i + dir; if (i >= 0 && j >= 0 && j < s.sel.length) { [s.sel[i], s.sel[j]] = [s.sel[j], s.sel[i]]; } renderSheet(); return; }
+  else if ('autorank' in d && s && s.k === 'plan') { const w = id => { const h = heroById(id), c = CLASSES[h.cls]; return (c.reach === 'melee' ? 0 : 10) - maxHp(h) / 1000; }; s.sel.sort((a, b) => w(a) - w(b)); renderSheet(); return; }
+  else if (d.load) { const [id, k] = d.load.split(':'), h = heroById(+id); if (h && !h.out && heroSkills(h).includes(k)) { const cur = activeSkills(h); h.load = cur.includes(k) ? cur : [...cur.slice(1), k]; save(); renderSheet(); } return; }
   else if (d.order && s && s.k === 'plan' && ORDERS[d.order]) { s.order = d.order; renderSheet(); return; }
   else if (d.sell) { openSheet({ k:'sell', id:d.sell }); return; }
   else if (d.sellq) { const [id, n] = d.sellq.split(':'), k = Math.min(+n, have(id)); add(id, -k); add('coins', k * RES[id].val); toast(`Sold ${fmt(k)} ${RES[id].name.toLowerCase()} for ${fmt(k * RES[id].val)} coins`); flashAt(); save(); renderSheet(); }
@@ -1389,6 +1585,7 @@ function frame(t) {
     const sig = U.page === 'map' ? S.runs.filter(r => !r.done).map(r => `${r.id}:${r.o.events.filter(e => e.at <= now() - r.start).length}:${now() >= r.end}`).join() + (S.storm.sim ? `|${S.storm.sim.wave}` : '') : '';
     if (dirty || sig !== lastSig) { lastSig = sig; render(); } else live();
   } else if (S.storm.sim) drawFoes();
+  if (U.page === 'map' || (U.sheet && U.sheet.k === 'replay')) stageTick(t);
   if (U.page === 'town') cycles(t); else { for (const id in POPS) delete POPS[id]; for (const k in QUAYED) delete QUAYED[k]; }
   if (now() - lastSave > 10000) { lastSave = now(); save(); }
   requestAnimationFrame(frame);
@@ -1404,9 +1601,9 @@ render();
 if (!S.seen) { S.seen = true; save(); openSheet({ k:'intro' }); }
 requestAnimationFrame(frame);
 // Debug and test hooks (see CLAUDE.md): read state, roll a run, and move the clock forward.
-window.__bw = { S:() => S, sim:(id, ids, sup) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, 90, Math.random() * 1e9 | 0),
+window.__bw = { S:() => S, scene:(id, ids, sup, order, seed) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, order || 'steady', seed || 7, true), sim:(id, ids, sup) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, 90, Math.random() * 1e9 | 0),
   odds:(id, ids, sup, order) => odds(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, order || S.order), skip:ms => { SKEW += ms; tick(); },
-  send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render, marks, marksEarned, treeNodes, treeOpen, treePoints, chartOpen, chartNodes:CHART_NODES, maxParties, stars:starsOf, starsAll, board:() => S.board, claim:claimBounty, bountyText, deep:n => deepTile(n).id, tile:id => TM[id], deepOpen, kitCost };
+  send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render, marks, marksEarned, treeNodes, treeOpen, treePoints, chartOpen, chartNodes:CHART_NODES, maxParties, stars:starsOf, starsAll, board:() => S.board, claim:claimBounty, bountyText, deep:n => deepTile(n).id, tile:id => TM[id], deepOpen, kitCost, skillDue, classSkills, heroSkills };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }

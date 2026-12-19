@@ -12,8 +12,8 @@ const bad = (msg) => problems.push(msg)
 
 // data.js is a plain browser script with top-level consts; run it in a sandbox and read the tables back.
 const ctx = vm.createContext({})
-vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { DEEP, MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART, TREE, TREES };', ctx, { filename: 'site/js/data.js' })
-const { DEEP, MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, CHART, TREE, TREES } = ctx.__t
+vm.runInContext(readFileSync(join(site, 'js/data.js'), 'utf8') + '\n;globalThis.__t = { DEEP, MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, SKILL_LEARN, LOADOUT, RANK, SILHOUETTES, SIL_PICK, FOE_SIL, FOE_SIL_MATCH, CHART, TREE, TREES };', ctx, { filename: 'site/js/data.js' })
+const { DEEP, MASTERY, BOUNTY, BOUNTIES, RES, BUILDINGS, CLASSES, FIRST_NAMES, LAST_NAMES, QUIRKS, TYPES, LIGHTHOUSE, TILES, LAMP, GEAR, DEFENSES, STORM, GOALS, TRINKETS, TRINKET_DROP, LINES, PERKS, PERK_LEVELS, STORE, PROJECTS, PROJECT_BUILD, ORDERS, RUN_RISK, STATS, STAT_RULES, STAT_LEAN, SKILLS, SKILL_SECOND, SKILL_LEARN, LOADOUT, RANK, SILHOUETTES, SIL_PICK, FOE_SIL, FOE_SIL_MATCH, CHART, TREE, TREES } = ctx.__t
 
 const res = (id, where) => { if (!RES[id]) bad(`${where}: unknown resource "${id}"`) }
 const costs = (c, where) => { for (const [id, n] of Object.entries(c || {})) { res(id, where); if (!(n >= 0)) bad(`${where}: amount of ${id} must be 0 or more`) } }
@@ -125,9 +125,18 @@ for (const f of ['sigma', 'strain', 'walk', 'rounds', 'bossHp', 'bossRounds', 'f
 for (const k of ['brawn', 'wits', 'nerve']) if (!STATS[k] || !STATS[k].name || !STATS[k].short || !STATS[k].text) bad(`STATS.${k}: needs name, short and text`)
 for (const [c, lean] of Object.entries(STAT_LEAN)) { if (!CLASSES[c]) bad(`STAT_LEAN: unknown class "${c}"`); for (const k of Object.keys(lean)) if (!STATS[k]) bad(`STAT_LEAN.${c}: unknown stat "${k}"`) }
 for (const c of Object.keys(CLASSES)) { if (!STAT_LEAN[c]) bad(`STAT_LEAN: class "${c}" has no lean`); if (Object.values(SKILLS).filter(x => x.cls === c).length < 2) bad(`SKILLS: class "${c}" needs at least two skills`) }
-const skillKeys = ['cls', 'name', 'text', 'party', 'atk', 'guard', 'oil', 'pin', 'opener', 'volley', 'powder', 'scatter', 'flare', 'rally', 'trap', 'vigil', 'campheal', 'mend', 'calm', 'bless', 'find', 'pearl', 'tinker', 'dredge', 'breath', 'undertow', 'hold', 'shield', 'home']
+const skillKeys = ['cls', 'name', 'text', 'party', 'atk', 'guard', 'oil', 'pin', 'opener', 'volley', 'powder', 'scatter', 'flare', 'rally', 'trap', 'vigil', 'campheal', 'mend', 'calm', 'bless', 'find', 'pearl', 'tinker', 'dredge', 'breath', 'undertow', 'hold', 'shield', 'home', 'hp', 'ranks', 'cover', 'revive', 'dazzle', 'kindle', 'ward', 'litany', 'snipe', 'shrapnel', 'soften', 'taunt']
 for (const [k, x] of Object.entries(SKILLS)) { if (!CLASSES[x.cls]) bad(`SKILLS.${k}: unknown class "${x.cls}"`); if (!x.name || !x.text) bad(`SKILLS.${k}: needs name and text`); for (const f of Object.keys(x)) if (!skillKeys.includes(f)) bad(`SKILLS.${k}: unknown key "${f}" (the run engine would ignore it)`) }
 if (!(SKILL_SECOND > 1) || !(STAT_RULES.max >= 10)) bad('SKILL_SECOND and STAT_RULES.max look wrong')
+if (SKILL_LEARN[0] !== 1 || SKILL_LEARN.some((v, i) => i && v <= SKILL_LEARN[i - 1])) bad('SKILL_LEARN must start at 1 and rise')
+if (!(LOADOUT >= 1)) bad('LOADOUT must be 1 or more')
+for (const c of Object.keys(CLASSES)) { if (!['melee', 'ranged'].includes(CLASSES[c].reach)) bad(`CLASSES.${c}: reach must be melee or ranged`); if (Object.values(SKILLS).filter(x => x.cls === c).length < SKILL_LEARN.length) bad(`SKILLS: class "${c}" needs a skill for every SKILL_LEARN level`) }
+for (const [k, x] of Object.entries(SKILLS)) if (x.ranks && (!Array.isArray(x.ranks) || x.ranks.some(r => r < 1 || r > 4))) bad(`SKILLS.${k}: ranks must list ranks 1 to 4`)
+if (RANK.hit.length !== 4 || Math.abs(RANK.hit.reduce((a, b) => a + b, 0) - 1) > 0.01) bad('RANK.hit needs 4 shares that add to 1')
+// Run scene silhouettes: every class has a shape, the pick exists, foes have the shapes the matcher names.
+const silOk = (o, w) => { if (!o || !Array.isArray(o.d) || !o.d.length) bad(`${w}: needs a list of paths in d`); for (const l of (o && o.lights) || []) if (!['glow', 'port', 'lens', 'eye'].includes(l[0]) || l.length !== 4) bad(`${w}: light ${JSON.stringify(l)} should be [glow|port|lens|eye, x, y, r]`) }
+for (const c of Object.keys(CLASSES)) { const o = SILHOUETTES[c]; if (!o || !o.length) { bad(`SILHOUETTES: class "${c}" has no shape`); continue } o.forEach((x, i) => silOk(x, `SILHOUETTES.${c}[${i}]`)); if (!o[SIL_PICK[c]]) bad(`SIL_PICK.${c}: no shape number ${SIL_PICK[c]}`) }
+for (const k of ['drowned', 'boss', ...FOE_SIL_MATCH.map(m => m[1])]) if (!FOE_SIL[k]) bad(`FOE_SIL: needs a "${k}" shape`); else silOk(FOE_SIL[k], `FOE_SIL.${k}`)
 // The Keeper's chart: unique node ids, positive costs, known effects.
 { const ids = new Set(), fxKeys = ['oil', 'strain', 'xp', 'power', 'loot', 'quay', 'storm', 'parties', 'roster', 'pop', 'work', 'cap', 'works', 'wall', 'lamp', 'watch', 'trinket', 'recruit', 'essence']
   for (const k of ['tile', 'beacon', 'log', 'storm']) if (!(CHART.earn[k] >= 0)) bad(`CHART.earn.${k} must be a number`)

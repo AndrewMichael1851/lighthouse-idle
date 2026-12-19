@@ -104,23 +104,24 @@ The chart ends at the Heart of the Fog, but the game doesn't. Clearing the Heart
 
 ## Heroes
 
-Six classes, two lines. Front line takes most hits.
+Six classes. Melee classes fight from the front two ranks; ranged classes fight from anywhere. The party walks in a marching order, rank 1 to 4, and foes aim most blows at the front.
 
-| Class | Line | Perk | Opens with |
+| Class | Reach | Perk | Opens with |
 |---|---|---|---|
-| Harpooner | Front | Takes the first hit | Start |
-| Lamplighter | Back | Party burns 30% less oil | Start |
-| Chaplain | Back | Party strain gains 20% lower | Start |
-| Tinker-gunner | Back | Highest attack | Start |
-| Diver | Front | 25% more loot in coves and wrecks | Black Water Narrows |
-| Warden | Front | Others take 15% less damage | The Tidal Crypt |
+| Harpooner | Melee | Takes the first hit | Start |
+| Lamplighter | Ranged | Party burns 30% less oil | Start |
+| Chaplain | Ranged | Party strain gains 20% lower | Start |
+| Tinker-gunner | Ranged | Highest attack | Start |
+| Diver | Melee | 25% more loot in coves and wrecks | Black Water Narrows |
+| Warden | Melee | Others take 15% less damage | The Tidal Crypt |
 
 - **Levels** go to 40. Attack and health grow 9% a level, compounding. Experience comes per room survived and grows with danger; each level needs 30% more.
 - **Gear** is shared by every hero: weapon and armour tiers made at the Workshop (8 tiers each, each workshop level allows one more).
 - **Skill trees** (phase 3; they replaced perk choices): each class has three branches of five steps, such as Harpooner's Brawler, Hunter and Anchor. A hero earns a point every 2 levels. Steps cost 1, 2, 2, 3 and 3 points and are bought in order. The first four add small boosts, and the fifth teaches the branch's skill, or gives a bigger boost if the hero already knows it. A full branch costs 11, so a level 40 hero can finish one branch and most of a second. A reset at home costs 40 coins times the hero's level. Data lives in `TREE` and `TREES`. Old perk picks are no longer read, and every hero gets points from their level.
 - **Trinkets** give each hero a build of their own. Every hero has 2 slots. Trinkets come home from cleared runs (12% plus 2% per danger level, at most 35%), and each guardian always gives up its own storied trinket the first time it falls (25% on later clears). Common ones are small, rare ones (danger 3 and up) are bigger and most carry a catch (Brass knuckles: +25% attack, −8% health). They use the same effects as quirks, plus damage taken. Swap them freely at home; spares sell to the trader. Nothing is ever lost: letting a hero go returns their trinkets to the chest.
 - **Stats** make two heroes of one class differ. Each hero rolls Brawn, Wits and Nerve from 2 to 8 when hired, plus a class lean (Harpooner +2 Brawn, Lamplighter +2 Wits, Chaplain +2 Nerve, the others +1 to two). 5 is average. Every point away from 5 is worth: Brawn ±4% attack and health; Wits ±3% loot, ±1% party oil and a better eye for traps (the party's best Wits counts); Nerve ∓4% strain taken. The main lean stat rises by 1 every 5 levels, up to 12. The first four keepers start with set stats. Numbers live in `STATS`, `STAT_RULES` and `STAT_LEAN`.
-- **Skills:** each class has 4 (`SKILLS` in data.js). A hero rolls one when hired and picks a second from the rest at level 10. Skills fire on runs and some say so in the log: Pin (the foe loses its first blow), Flare (lights dark rooms), Calm word, Volley, Powder keg, Hold the line and more. Some help the whole party, so mixing heroes with different skills matters.
+- **Skills:** each class has 6 (`SKILLS` in data.js). A hero rolls one when hired and learns another at levels 5, 10, 15 and 20 (`SKILL_LEARN`; "Skill ready" on the roster). Only 3 go on a run (`LOADOUT`), chosen in the planner or on the hero sheet and remembered on the hero. Some work only from certain ranks: Pin and Opening throw from rank 1 or 2, Cover from rank 1, Challenge from 1 or 2, Long shot from 3 or 4. The planner marks a skill red when its hero stands in the wrong rank.
+- **Marching order:** set in the planner with the arrows, or "Melee to the front". Foes aim 40% of blows at rank 1, 30% at rank 2, 18% at rank 3 and 12% at rank 4 (`RANK.hit`); when someone is knocked down the others shuffle forward. A melee hero in rank 3 or 4 hits for half. A warden cuts damage to the heroes beside them by 15%. Cover and Challenge draw blows to their hero; Ward turns aside the first blow on the back line.
 - **Roster** holds 4 plus 2 per tavern level. The tavern offers 2 or more recruits every 3 hours.
 - **Quirks** (up to 4 each) come from runs: a hero who ends a run badly strained may pick up a bad one, a hero on a clean clear may pick up a good one. Many apply only to some tile types (Fears deep water, At home in caves), which makes party choice matter.
 
@@ -135,7 +136,9 @@ A 0 to 100 meter per hero. Every room walked, fights, traps and darkness raise i
 
 ## Expeditions
 
-A run is rolled in full when the party sets out (seeded), so it plays the same whether you watch or not, and the room log is revealed as time passes.
+A run is rolled in full when the party sets out (seeded), so it plays the same whether you watch or not.
+
+- **The run scene:** each run card on the Map shows the party walking a shadow-play corridor in marching order, and plays each room's beats as the run reaches it: foes appearing, each blow, skills firing, knock-downs, finds, camps, the lamp running dry. Heroes say short lines (barks) when hit, when a fight starts, in the dark or on the way home; those come from their own random roll, so they never change the result. Health and strain bars under the scene move with it. After a run, "Watch the run" in the report replays it at 1, 2 or 4 times speed, or skips to the end. Runs rolled before the scene existed play back as plain captions.
 
 - **Rooms:** the first is usually a fight; the last is a fight, or the guardian on a beacon tile. In between: fights (48%), traps (15%), finds (20%) and camps (17%).
 - **Fights:** the party's attack against the foe's health, round by round. Foe health is 25 × 1.44^(danger − 1); damage 8 × 1.325^(danger − 1) (`RUN_RISK` in data.js). Guardians have 2.6 times the health and 14 rounds instead of 10. Longer fights mean more strain.
@@ -183,7 +186,7 @@ Measured with `scripts/playtest.cjs`, a bot that checks in every 1 or 2 game hou
 | Deep fog, depth 1 | a few hours after the Heart (about day 13) |
 | Deep fog, depth 9 | about day 20 (guardians at 5 and 10 slow it; deep kit 16) |
 
-A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, spends skill tree points and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). With build times (Dec 14) the bot finishes about 40 project stages in two weeks, the same pace as before, since one crew working around the clock keeps up with what coins allow. Essence is still the late bottleneck, though bounties ease it: with the board (Dec 15) the bot reaches the clockwork rotator (lamp 5) at about 5.5 days instead of 10, and lamp 6 by day 12. The bot prefers cleared tiles that move a bounty along and claims bounties at each check-in.
+A real player checking in a few times a day will be slower. Since the economy pass (Dec 14) the bot also buys the lamp first, buys projects, spends skill tree points and wears trinkets. Stores sit at their caps late and flow to the quay; the Keepers' fund soaks up late coins (stage 15 by day 14). With build times (Dec 14) the bot finishes about 40 project stages in two weeks, the same pace as before, since one crew working around the clock keeps up with what coins allow. Essence is still the late bottleneck, though bounties ease it: with the board (Dec 15) the bot reaches the clockwork rotator (lamp 5) at about 5.5 days instead of 10, and lamp 6 by day 12. The bot prefers cleared tiles that move a bounty along and claims bounties at each check-in. With ranks and loadouts (Dec 19) the bot sorts melee to the front and learns the first new skill each time; three runs landed within noise of the build before (beacons at 14 to 18, 48 to 64 and 92 to 104 hours; one run cleared the Heart on day 10).
 
 ## Offline progress
 
@@ -203,6 +206,7 @@ Ideas that fit the pillars, roughly in order. None are promised.
 
 | Date | Decision |
 |---|---|
+| 2026-12-19 | Runs become watchable scenes (Andrew: the party never visibly fights; make it closer to an automated party-dungeon game, with the Heart of the Fog as the goal). He picked the scene plus 3-skill loadouts and a marching order in one release, and the shadow-play look (black silhouettes with a lamplit rim, only lamps and eyes glow) with exaggerated per-class outlines. The scene is a playback of the seeded run, so watching never changes outcomes. |
 | 2026-12-16 | The Deep fog: endless depths past the Heart of the Fog with a depth record and a deep kit to soak up late coins and stores. A whole danger level per depth walled the bot at the first guardian, so depths are half a danger step each. |
 | 2026-12-15 | Tile mastery and a bounty board (Andrew picked these and Deep fog from a fun review; he turned down reworked storm nights). Measured: the keeper's log ran out around hour 100 and the bot cleared only 4 new tiles from day 4.5 to 13, with nothing else to aim at. |
 | 2026-12-15 | Per-hero skill trees replace perks (phase 3, the last of the progression plan). Step costs were raised from 1-1-2-2-3 to 1-2-2-3-3 after the bot ran about 15% fast. |

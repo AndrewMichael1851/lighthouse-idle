@@ -34,7 +34,7 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 | `res` | Resource amounts by id |
 | `b` | Per building: `lv`, workers `w`, production progress `acc` |
 | `pop`, `popAcc` | Villagers and time toward the next arrival |
-| `heroes` | `id`, `name`, `cls`, `lv`, `xp`, `hp` (share 0 to 1), `strain`, `quirks`, `trinkets` (2 slots, id or null), `perks` (retired, no longer read), `tree` (skill tree node ids, branch id + rank, such as `brawler3`), `stats` (`brawn`, `wits`, `nerve` as rolled; `statOf` adds level growth), `skills` (1 or 2 `SKILLS` ids), `out`, `bed`. Old saves get stats and a skill rolled from the hero id on load |
+| `heroes` | `id`, `name`, `cls`, `lv`, `xp`, `hp` (share 0 to 1), `strain`, `quirks`, `trinkets` (2 slots, id or null), `perks` (retired, no longer read), `tree` (skill tree node ids, branch id + rank, such as `brawler3`), `stats` (`brawn`, `wits`, `nerve` as rolled; `statOf` adds level growth), `skills` (known `SKILLS` ids, one more per `SKILL_LEARN` level reached), `load` (skills picked for runs; `activeSkills(h)` takes the valid ones first, fills from the rest and stops at `LOADOUT`), `out`, `bed`. Old saves get stats and a skill rolled from the hero id on load |
 | `chest` | Trinkets not being worn: id to count |
 | `keep` | Resource id to the share of its cap to keep (missing means all); the rest sells at the quay |
 | `proj` | Project id to stages built (finished only) |
@@ -49,6 +49,7 @@ One object `S`, saved as JSON in `localStorage` under `brasswick-save-v2` every 
 | `fold` | Section id to true when folded (Town: stores, projects, buildings) |
 | `chart` | Keeper's chart node id to true once marked. Marks are not stored: `marksEarned()` counts them from the save and `marks()` takes off what was spent |
 | `order` | The last run order used (`ORDERS` key); the planner starts on it |
+| `lastRun` | The id of the last run collected, so its report can offer "Watch the run" |
 | `board` | The bounty board: `list` of posted bounties (`kind`, `n`, `got`, `d`, `type`/`tile`/`res`, `reward`, `trinket`, `until`), `next` (when the next goes up, 0 until it opens), `done` (claimed), `seq`. `boardTick(t)` posts and takes down from `tick()`; `bountyProgress(run)` runs in `collect` |
 
 Mastery stars are not stored: `starsOf(tileId)` counts them from `cleared`, and `chartFx(key)` adds reached milestones (`mileFx`) to the Keeper's chart bonuses. Runs also store their `order` so Bold bounties can check it.
@@ -84,7 +85,13 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 
 ## Expeditions
 
-`simRun(tile, heroIds, supplies, order, seed)` (skills: `SK` totals the party's trigger keys at the start; see the comment above `SKILLS` in data.js) plays the whole run with a seeded random generator and returns the room log with times, loot, used supplies, new quirks, and each hero's end strain, health and experience. `sendRun` stores that on the run; the Map shows the log entries whose time has passed; `collect` applies it when the player welcomes the party home. `odds()` runs `simRun` 60 times with fixed seeds for the planner, once per order. The first rolls of each run pick its tide (see `RUN_RISK`).
+`simRun(tile, heroIds, supplies, order, seed, rec)` (skills: `SK` totals the party's trigger keys at the start; see the comment above `SKILLS` in data.js) plays the whole run with a seeded random generator and returns the room log with times, loot, used supplies, new quirks, and each hero's end strain, health and experience. `sendRun` stores that on the run; the Map shows the log entries whose time has passed; `collect` applies it when the player welcomes the party home. `odds()` runs `simRun` 60 times with fixed seeds for the planner, once per order. The first rolls of each run pick its tide (see `RUN_RISK`).
+
+Hero ids are in marching order (rank 1 first). Inside `simRun`, `live()` is the standing party in order, `rankOf(x)` a hero's current rank, and `canUse(x, skill)` checks that the skill is in the hero's loadout and allowed from that rank. Foe blows pick a target by `RANK.hit` weights, then Cover, Challenge and Ward may redirect or stop them.
+
+**Beats.** With `rec` true (only `sendRun` passes it; `odds()` does not, so the planner stays fast) `simRun` also returns `beats` and `rt` (room time). A beat is one moment of the scene: `{ r: room, k: kind, c: caption, dk: dark, oil, f: [foe name, health %, guardian], h: [[health %, strain, down] per hero], a: actor, t: target, v: amount, s: skill name, b: [hero id, bark] }`. Kinds: walk, foe, skill, strike, blow, down, win, lose, heal, find, spot, trap, camp, back, end. Barks use a second generator seeded from the run seed, so they never shift the main rolls. `collect` drops `beats` from older finished runs to keep saves small; the last collected keeps them for its replay.
+
+**The stage.** `stageHtml(run, key)` builds the scene; `stageFrames(run)` gives its beats, or one caption frame per log line for older runs; `stageAt(run, t)` picks the beat for the live clock (each room's beats share its time, at most 0.9 s each); `stageDraw(el, run, i, walk)` updates figures, bars, caption, floats and barks in place; `stageTick(t)` runs every frame from `frame()` for stages on screen, and for the replay sheet it moves `U.replay` (`pos`, `speed`, `paused`). Figures come from `sil(cls)` and `foeSil(name, boss)`, which draw `SILHOUETTES[cls][SIL_PICK[cls]]` and `FOE_SIL` from data.js.
 
 ## The chart
 
@@ -103,6 +110,7 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 - Screens are template strings rendered into `#main` (`pMap`, `pParty`, `pTown`, `pLamp`), sheets into `#sheet`. Text from data goes through `esc()`.
 - The scene is one inline SVG built once (`sceneSvg`) with groups the engine updates: town houses and lit windows, beacons on the horizon, the beam's length, storm foes. Motion uses the shared `bw-` classes.
 - Icons are inline stroke SVG from `RES[...].icon` and `TYPES[...].icon`; portraits are SVG silhouettes per class.
+- The run scene (`.bw-stage`) is an SVG per run card, updated in place by `stageDraw` so CSS transitions carry the motion; see Expeditions.
 
 ## Service worker and updates
 
@@ -129,5 +137,7 @@ Live pieces that change between renders update in place, so taps aren't lost to 
 | `__bw.marks()`, `marksEarned()`, `chartOpen(node)`, `chartNodes`, `maxParties()` | The Keeper's chart, for the bot |
 | `__bw.stars(tileId)`, `starsAll()`, `board()`, `claim(id)`, `bountyText(b)` | Tile mastery and the bounty board, for the bot |
 | `__bw.deep(n)`, `tile(id)`, `deepOpen()`, `kitCost()` | The Deep fog, for the bot |
+| `__bw.scene(tileId, heroIds, supplies?, order?, seed?)` | Rolls one run with beats, to inspect the scene's script |
+| `__bw.skillDue(h)`, `classSkills(cls)`, `heroSkills(h)` | Skill learning, for the bot |
 | `__bw.skip(ms)` | Moves the game clock forward, as if you were away |
 | `__bw.send`, `__bw.collect`, `__bw.openTile`, `__bw.buildCost`, `__bw.recruitCost`, `__bw.render` | Engine functions for scripts |
