@@ -245,6 +245,14 @@ const BARKS = {
 
 // Run scene silhouettes (shadow play). Paths in an 80 x 120 box, feet on y 116, facing right. Each class has three looks;
 // SIL_PICK says which one the game draws. lights: [kind, x, y, r], kind glow (lamp light), port or lens (sea glass), eye (foes).
+// Room kinds on the watch screen's room track: name and a 24-unit stroke icon.
+const ROOM_KINDS = {
+  fight: { name:'Fight',    icon:'<path d="M5 19L19 5M15 5h4v4M19 19L5 5M9 5H5v4"/>' },
+  trap:  { name:'Trap',     icon:'<path d="M4 19h16M6 19l3-8 3 8 3-8 3 8"/>' },
+  find:  { name:'Find',     icon:'<path d="M12 4l6 8-6 8-6-8z"/>' },
+  camp:  { name:'Camp',     icon:'<path d="M5 20l7-12 7 12M9 20l3-5 3 5"/>' },
+  boss:  { name:'Guardian', icon:'<path d="M6 11a6 6 0 0 1 12 0v5l-2 3H8l-2-3z"/><path d="M9 12h1M14 12h1M10 19v-3M14 19v-3"/>' },
+};
 const SIL_PICK = { harpooner:0, diver:1, lamplighter:1, chaplain:1, gunner:0, warden:0 };
 const SILHOUETTES = {
   harpooner:[{"name":"Whaler","d":["M30 92h7v24h-11v-4h4z","M43 92h7v20h4v4h-11z","M24 94c-2-20 2-40 10-48h12c8 8 12 28 10 48z","M8 34q32-14 64 0q-4 4-10 4h-44q-6 0-10-4z","M28 34c0-14 24-14 24 0z","M40 52c-6 0-6 0-8-12h16c-2 12-2 12-8 12z","M62 2l5 10h-3v104h-4v-104h-3z","M60 22l-6 4M60 30l-5 4","M54 66h10v6h-10z","M20 74a7 7 0 1 0 0.1 0z"],"lights":[]},{"name":"Brute","d":["M28 92h9v24h-13v-4h4z","M41 92h9v20h4v4h-13z","M14 92c-4-24 2-46 26-50c20 2 30 22 26 50z","M30 44c-4-12 2-20 10-20s14 8 10 20z","M30 26h20v-6h-20z","M6 74l66-60 3 3-64 61z","M70 10l8-4-2 9z"],"lights":[]},{"name":"Lancer","d":["M32 88h6v28h-10v-4h4z","M44 88h6v24h4v4h-10z","M30 90c-2-26 0-46 8-54h10c6 8 8 28 6 54z","M34 36c-2-12 18-12 16 0z","M30 20h22l-3 10h-16z","M24 24h34v3h-34z","M36 40q-24 0-36 12q14-4 34-2z","M20 58h60v3h-60z","M76 54l4 5.5-4 5.5z"],"lights":[]}],

@@ -161,6 +161,33 @@
 .bw-stage-party > div { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-xs); color: var(--c-text-dim); min-width: 0; }
 .bw-stage-party > div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bw-stage-party .bw-bar { height: 4px; }
+/* Watch screen: the run scene opened full screen with what's behind it. Room track, foe, party cards in rank order, supplies, log. */
+.bw-watch { display: flex; flex-direction: column; gap: var(--s-2); }
+.bw-watch .bw-stage-party { display: none; }
+.bw-watch-rooms { display: flex; gap: var(--s-1); }
+.bw-watch-room { flex: 1; display: flex; align-items: center; justify-content: center; height: 26px; border: var(--border) solid var(--c-line); border-radius: var(--r-sm); background: var(--c-panel); color: var(--c-text-dim); }
+.bw-watch-room .bw-icon { width: 16px; height: 16px; }
+.bw-watch-room.dim { background: var(--c-void); border-style: dashed; }
+.bw-watch-room.on { border-color: var(--c-brass); color: var(--c-brass); }
+.bw-watch-foe { padding: var(--s-2) var(--s-3); background: var(--c-panel); border: var(--border) solid var(--c-danger); border-radius: var(--r-md); }
+.bw-watch-party { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.bw-watch-hero { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s-2); background: var(--c-panel); border: var(--border) solid var(--c-panel-edge); border-radius: var(--r-md); transition: border-color var(--dur-beat); }
+.bw-watch-head { display: flex; gap: var(--s-2); align-items: center; }
+.bw-watch-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bw-watch-hero small { font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bw-watch-hero.bw-hit { border-color: var(--c-danger); }
+.bw-watch-hero.bw-down { opacity: .6; }
+.bw-watch-strain { position: relative; }
+.bw-bar-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--c-danger); }
+.bw-watch-skills { display: flex; flex-wrap: wrap; gap: 2px; margin-top: var(--s-1); }
+.bw-watch-skills .bw-chip { font-size: var(--t-xs); }
+.bw-watch-skills .bw-chip.dim { opacity: .55; }
+.bw-watch-fire { animation: bw-glint var(--dur-ui) var(--ease-ui); }
+.bw-watch-sup { display: flex; flex-wrap: wrap; gap: var(--s-3); font-weight: var(--w-bold); }
+.bw-watch-sup span { display: inline-flex; align-items: center; gap: 4px; }
+.bw-watch-sup small { font-weight: normal; color: var(--c-text-dim); }
+.bw-watch-log { max-height: 240px; overflow-y: auto; }
+
 /* Ambient motion. Use these classes; never write new keyframes in a screen's own CSS. */
 .bw-flicker { animation: bw-flicker var(--dur-flicker) steps(1) infinite; }
 .bw-pulse { animation: bw-pulse var(--dur-pulse) var(--ease-sway) infinite; }
@@ -193,6 +220,7 @@
   .bw-flicker, .bw-pulse, .bw-bob, .bw-step, .bw-sweep, .bw-drift, .bw-rain, .bw-flash, .bw-scroll, .bw-glint, .bw-bar.danger > i, .bw-bar-flow > i, .bw-ledger li { animation: none; }
   .bw-float, .bw-stage-float { animation: none; opacity: .9; }
   .bw-stage-walk .bw-stage-arches, .bw-stage-walk .bw-stage-fig .bw-stage-sprite, .bw-stage-bark { animation: none; }
+  .bw-watch-fire { animation: none; }
   .bw-stage-fig, .bw-stage-sprite, .bw-sil-rim, .bw-stage-dark, .bw-stage-glow, .bw-stage-bar.on { transition: none; }
   .bw-btn, .bw-bar > i { transition: none; }
 }

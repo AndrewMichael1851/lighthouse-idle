@@ -306,7 +306,9 @@ function simRun(tile, ids, sup, order, seed, rec) {
   let room = 0, dark = false, foe = null;
   // a beat: one moment of the scene, with every hero's health, strain and state after it
   const bark = (key, x) => { const l = BARKS[key]; return l && x ? [x.id, pick(fr, l)] : null; };
-  const beat = (k, c, o = {}) => { if (rec) beats.push({ r:room + 1, k, c, dk:dark ? 1 : 0, oil:Math.max(0, Math.round(oil * 10) / 10), f:foe ? [foe.n, clamp(Math.round(foe.hp / foe.max * 100), 0, 100), foe.boss ? 1 : 0] : null, h:hs.map(x => [clamp(Math.round(x.hp / x.max * 100), 0, 100), Math.round(x.strain), x.down ? 1 : 0]), ...o }); };
+  // sp: supplies left (oil, rations, bandages, tonics); l: loot so far, only when it changed; f: foe [name, health %, guardian, blow size, health]
+  let lootSeen = '';
+  const beat = (k, c, o = {}) => { if (!rec) return; const ls = JSON.stringify(loot), b = { r:room + 1, k, c, dk:dark ? 1 : 0, oil:Math.max(0, Math.round(oil * 10) / 10), sp:[Math.max(0, Math.round(oil * 10) / 10), rations, bands, tonics], f:foe ? [foe.n, clamp(Math.round(foe.hp / foe.max * 100), 0, 100), foe.boss ? 1 : 0, Math.round(foe.dmg || 0), Math.max(0, Math.round(foe.hp))] : null, h:hs.map(x => [clamp(Math.round(x.hp / x.max * 100), 0, 100), Math.round(x.strain), x.down ? 1 : 0]), ...o }; if (ls !== lootSeen) { b.l = JSON.parse(ls); lootSeen = ls; } beats.push(b); };
   const knock = (x, lines) => { const hd = holds > 0 && who('hold'); if (hd) { holds--; x.hp = 1; lines.push(['good', `${fn(hd)} held the line. ${fn(x)} stayed on their feet.`]); beat('skill', `${fn(hd)} held the line.`, { a:hd.id, s:SKILLS.hold.name, b:[hd.id, 'Not while I stand.'] }); return false; } x.hp = 0; x.down = true; return true; };
   const addStrain = (x, n) => { x.strain = clamp(x.strain + n * RUN_RISK.strain * O.strain * (1 - chartFx('strain')) * (1 - stars * MASTERY.strain) * Math.max(0.2, strainMult + qMod(x.h, 'strain', tile.type)), 0, 100); if (x.strain >= 100 && !x.down) { x.down = true; return true; } return false; };
   const roll = (k, n) => { const m = n * O.loot * (['salvage', 'brass'].includes(k) ? 1 + (SK.tinker || 0) : 1) * (k === 'relic' || k === 'essence' ? 1 : lootMult) * (0.7 + r() * 0.6); let v = m >= 1 ? Math.round(m) : (r() < m ? 1 : 0); if (v > 0) loot[k] = (loot[k] || 0) + v; };
@@ -337,7 +339,7 @@ function simRun(tile, ids, sup, order, seed, rec) {
       const edmg = foeDmg(d) * tide / deepM * (k === 'boss' ? 1.5 : 1) * (1 - Math.min(0.5, SK.soften || 0));
       const most = k === 'boss' ? RUN_RISK.bossRounds : RUN_RISK.rounds, partyAtk = () => live().reduce((s, x) => s + hitOf(x), 0);
       const name = k === 'boss' ? tile.boss : pick(r, ['something with too many teeth', 'drowned things', 'a shape in the fog', 'eyes in the dark', 'grasping weed', 'pale crabs the size of dogs']);
-      foe = { n:name, hp:Math.max(1, ehp), max:Math.max(1, ehp), boss:k === 'boss' };
+      foe = { n:name, hp:Math.max(1, ehp), max:Math.max(1, ehp), boss:k === 'boss', dmg:edmg };
       beat('foe', k === 'boss' ? `${name} rose out of the dark.` : `${name[0].toUpperCase() + name.slice(1)} came out of the fog.`, { b:bark(k === 'boss' ? 'boss' : 'foe', live()[0]) });
       const pinner = who('pin'), dazzler = k === 'boss' ? who('dazzle') : null;
       let skips = (pinner ? 1 : 0) + (dazzler ? SKILLS.dazzle.dazzle : 0), wards = SK.ward && who('ward') ? 1 : 0, firstHit = true;
@@ -444,7 +446,9 @@ function simRun(tile, ids, sup, order, seed, rec) {
   for (const k in used) used[k] = Math.ceil(used[k]);
   const trinket = done ? rollTrinket(tile, r) : null;
   if (rec) beat('end', done ? pick(fr, ['They came home with the fog behind them.', 'The lamp led them home.']) : 'They came home, whole if not victorious.', { done:done ? 1 : 0 });
-  return { done, back, events, loot, used, quirks, trinket, rt, beats:rec ? beats : undefined,
+  // the watch screen also needs the room plan, the tide, each hero's loadout and health, and the oil burned per room
+  const watch = rec ? { rooms:kinds, tide:Math.round(tide * 100) / 100, sk:hs.map(x => x.sk), max:hs.map(x => Math.round(x.max)), ou:Math.round(oilUse * 100) / 100 } : undefined;
+  return { done, back, events, loot, used, quirks, trinket, rt, beats:rec ? beats : undefined, watch,
     heroes:Object.fromEntries(hs.map(x => [x.id, { strain:Math.round(x.strain), hp:clamp(x.hp / x.max, 0.1, 1), xp:x.xp }])) };
 }
 // A cleared run may bring a trinket home. A guardian always gives up its own the first time.
@@ -510,7 +514,7 @@ function collect(run) {
   if (first && run.tile === STORM.start && !S.storm.next) S.storm.next = now() + STORM.first * 1000;
   S.runs = S.runs.filter(r => !r.done || r === run).slice(-30);
   // beats are only kept for the latest few homecomings, so the save stays small
-  S.runs.filter(r => r.done && r !== run).forEach(r => { if (r.o) delete r.o.beats; });
+  S.runs.filter(r => r.done && r !== run).forEach(r => { if (r.o) { delete r.o.beats; delete r.o.watch; } });
   if (run.o.beats) S.lastRun = run.id;
   return { run, first, beacon, ups, star, adv };
 }
@@ -899,6 +903,7 @@ function stageDraw(el, r, i, walk) {
   const glow = el.querySelector('.bw-stage-glow'); if (glow) glow.setAttribute('r', f.dk ? 0 : Math.min(110, 50 + (f.oil || 0) * 6));
   el.querySelector('.bw-stage-dark').style.opacity = f.dk ? 1 : 0.6;
   const cap = el.querySelector('.bw-stage-cap'); cap.textContent = f.c || ''; cap.classList.toggle('bw-big', ['win', 'end', 'back'].includes(f.k) && (f.k !== 'win' || !!(F[i - 1] && F[i - 1].f && F[i - 1].f[2])));
+  const wr = el.closest('.bw-watch'); if (wr) watchDraw(wr, r, F, i);
   if (!fresh) return;
   // a float over whoever it's about, and a bark over whoever speaks
   const fx = el.querySelector('.bw-stage-fx'); fx.innerHTML = '';
@@ -928,6 +933,64 @@ function stageTick(t) {
     } else { const s = stageAt(r, now()); stageDraw(el, r, s.i, s.walk); }
   }
 }
+// The watch screen: the scene plus everything behind it, for a live run or a replay. watchDraw fills it each new frame.
+function watchHtml(r, live) {
+  const hs = r.ids.map(heroById).filter(Boolean);
+  return `<div class="bw-watch" data-watchrun="${r.id}"><div class="bw-meta bw-watch-meta"></div><div class="bw-watch-rooms"></div>
+    ${stageHtml(r, live ? 'w' + r.id : 'replay')}
+    <div class="bw-watch-foe" hidden></div>
+    <div class="bw-watch-party">${hs.map(h => `<div class="bw-watch-hero" data-wh="${h.id}"></div>`).join('')}</div>
+    <div class="bw-watch-kit"></div>
+    <span class="bw-label">What happened</span><ul class="bw-log bw-watch-log"></ul></div>`;
+}
+function watchDraw(root, r, F, i) {
+  const f = F[i], w = r.o.watch || {}, t = TM[r.tile], live = !root.closest('[data-replaysheet]');
+  const sk = (k, s) => `<span class="bw-chip ${s}">${esc(k)}</span>`;
+  // header: room, tide, orders, time
+  const tide = w.tide ? (w.tide < 0.9 ? 'Quiet tide' : w.tide > 1.1 ? 'Hungry tide' : 'Usual tide') : '';
+  root.querySelector('.bw-watch-meta').innerHTML = `<span>Room ${f.r} of ${t.rooms}${tide ? ' · ' + tide : ''} · ${esc((ORDERS[r.order] || ORDERS.steady).name)}</span><span>${live && now() < r.end ? timer(r.end, '') + ' left' : f.k === 'end' ? (r.o.done ? 'Cleared' : 'Turned back') : 'Replay'}</span>`;
+  // room track: rooms reached show their kind, the current one is lit, the rest wait in the fog
+  const reached = Math.max(...F.slice(0, i + 1).map(x => x.r));
+  root.querySelector('.bw-watch-rooms').innerHTML = Array.from({ length:t.rooms }, (_, n) => {
+    const k = w.rooms && w.rooms[n], on = n + 1 === f.r && f.k !== 'end', seen = n + 1 <= reached && k;
+    return `<span class="bw-watch-room${on ? ' on' : ''}${seen ? '' : ' dim'}" title="${seen ? ROOM_KINDS[k].name : 'Not yet seen'}">${seen ? icon(ROOM_KINDS[k].icon) : ''}</span>`;
+  }).join('');
+  // the foe
+  const fo = root.querySelector('.bw-watch-foe');
+  if (f.f) { fo.hidden = false; fo.innerHTML = `<div class="row between"><b>${esc(f.f[0][0].toUpperCase() + f.f[0].slice(1))}</b>${f.f[2] ? sk('Guardian', 'bad') : ''}</div>${bar(f.f[1], 'danger', 'Foe health')}<div class="bw-meta"><span>Health ${f.f[4] != null ? fmt(f.f[4]) : f.f[1] + '%'}</span><span>${f.f[3] ? `Hits for about ${fmt(f.f[3])}` : ''}</span></div>`; }
+  else fo.hidden = true;
+  // party cards in rank order: health, strain against the turn-back line, loadout lit as it fires
+  const fired = {}; F.slice(0, i + 1).forEach(x => { if (x.s && x.a) fired[x.a + ':' + x.s] = (fired[x.a + ':' + x.s] || 0) + 1; });
+  const back = (ORDERS[r.order] || ORDERS.steady).retreat, alive = r.ids.filter((id, k) => !f.h[k][2]);
+  r.ids.forEach((id, k) => {
+    const el = root.querySelector(`[data-wh="${id}"]`), h = heroById(id); if (!el || !h) return;
+    const [hp, st, dn] = f.h[k], max = w.max ? w.max[k] : 0, rank = dn ? 0 : alive.indexOf(id) + 1;
+    const tag = dn ? sk('Down', 'bad') : st >= 75 ? sk('Shaken', 'bad') : st >= 50 ? sk('Uneasy', '') : '';
+    const skills = (w.sk ? w.sk[k] : activeSkills(h)).map(sid => { const S0 = SKILLS[sid]; if (!S0) return ''; const n = fired[id + ':' + S0.name] || 0, now0 = f.a === id && f.s === S0.name; return `<span class="bw-chip${now0 ? ' good bw-watch-fire' : n ? '' : ' dim'}">${esc(S0.name)}${n ? ` ×${n}` : ''}</span>`; }).join('');
+    el.className = `bw-watch-hero${dn ? ' bw-down' : ''}${f.t === id && ['blow', 'trap'].includes(f.k) ? ' bw-hit' : ''}`;
+    el.innerHTML = `<div class="bw-watch-head">${portrait(h)}<div><b>${esc(h.name.split(' ')[0])}</b><small class="dim">${rank ? 'Rank ' + rank : 'Out of the fight'} · ${esc(CLASSES[h.cls].name)}</small></div>${tag}</div>
+      <div class="bw-meta"><span>Health</span><span>${max ? `${fmt(Math.round(max * hp / 100))} / ${fmt(max)}` : hp + '%'}</span></div>${bar(hp, 'solid', h.name + ' health')}
+      <div class="bw-meta"><span>Strain</span><span>${st} · turns back at ${back}</span></div><div class="bw-watch-strain">${bar(st, strainCls(st), h.name + ' strain')}<b class="bw-bar-mark" style="left: ${back}%"></b></div>
+      <div class="bw-watch-skills">${skills}</div>`;
+  });
+  // supplies left and loot so far
+  const sp = f.sp || [f.oil || 0, 0, 0, 0], ou = w.ou || 1, loot = (F.slice(0, i + 1).reverse().find(x => x.l) || {}).l || {};
+  const rooms = Math.floor(sp[0] / ou);
+  root.querySelector('.bw-watch-kit').innerHTML = `<div class="bw-watch-sup"><span>${resIc('oil')}${fmt(Math.floor(sp[0]))}<small>${f.dk ? 'in the dark' : rooms ? `${rooms} more ${rooms === 1 ? 'room' : 'rooms'} of light` : 'dark from the next room'}</small></span><span>${resIc('ration')}${sp[1]}</span><span>${resIc('bandage')}${sp[2]}</span><span>${resIc('tonic')}${sp[3]}</span></div>
+    ${Object.keys(loot).length ? `<div class="cost reward">${Object.entries(loot).map(([k, n]) => `<span>${resIc(k)}+${fmt(n)}</span>`).join('')}</div>` : '<p class="small dim">Nothing found yet.</p>'}`;
+  // the log, newest first
+  const bad = ['blow', 'down', 'trap', 'lose', 'back'], good = ['win', 'find', 'heal', 'camp', 'spot', 'skill'];
+  root.querySelector('.bw-watch-log').innerHTML = F.slice(Math.max(0, i - 29), i + 1).reverse().map(x => `<li><span class="bw-label">Room ${x.r}</span><span class="${bad.includes(x.k) ? 'bad' : good.includes(x.k) ? 'good' : ''}">${esc(x.c || '')}</span></li>`).join('');
+}
+function watchSheet(s) {
+  const r = S.runs.find(x => x.id === s.id); if (!r || !r.o) return '<p class="small dim">That run has gone from the log.</p>';
+  const t = TM[r.tile];
+  if (s.live) return `<h2 class="bw-title">${esc(t.name)}</h2>${watchHtml(r, true)}<button class="bw-btn wide" data-close>Back to the map</button>`;
+  const rp = U.replay || {};
+  return `<div data-replaysheet><h2 class="bw-title">${esc(t.name)}</h2>
+    <div class="row"><button class="bw-btn primary" data-replay="play">${rp.paused ? 'Play' : 'Pause'}</button><button class="bw-btn" data-replay="speed" aria-label="Playback speed">×${rp.speed || 1}</button><button class="bw-btn" data-replay="skip">Skip to the end</button></div>
+    ${watchHtml(r, false)}<button class="bw-btn wide" data-close>Done</button></div>`;
+}
 function runPanel(r) {
   const t = TM[r.tile], el = now() - r.start, back = now() >= r.end, o = r.o;
   const seen = o.events.filter(e => e.at <= el), last = seen.slice(-2).reverse();
@@ -936,7 +999,7 @@ function runPanel(r) {
   return `<div class="bw-panel run"><div class="row between"><h3 class="bw-panel-title">${esc(t.name)}</h3><span class="bw-stat"><small>${back ? 'Home' : timer(r.end, '')}</small></span></div>
     ${stageHtml(r, 'r' + r.id)}
     <div class="row"><span class="bw-label">Rooms</span>${bar(seen.length / t.rooms * 100, 'solid', 'Rooms done', ` data-run="${r.id}"`)}<span class="bw-stat"><small>${seen.length}/${t.rooms}</small></span></div>
-    ${back ? `<button class="bw-btn primary wide" data-collect="${r.id}">Welcome them home</button>` : `<div class="bw-meta"><span>${hs.map(h => esc(h.name.split(' ')[0])).join(', ')}</span><span data-way="${r.start}:${total}">${Math.round(el / total * 100)}% of the way</span></div>`}</div>`;
+    ${back ? `<button class="bw-btn primary wide" data-collect="${r.id}">Welcome them home</button>` : `<div class="bw-meta"><span>${hs.map(h => esc(h.name.split(' ')[0])).join(', ')}</span><span data-way="${r.start}:${total}">${Math.round(el / total * 100)}% of the way</span></div>${o.beats ? `<button class="bw-btn wide" data-watchlive="${r.id}">Watch</button>` : ''}`}</div>`;
 }
 // The Keeper's chart: a button on the Map, and a sheet with the four branches.
 // Strain explained, built from the live numbers so it stays true when they change.
@@ -1316,13 +1379,6 @@ function chestPanel() {
       <div class="row between"><span class="small dim">Sells for ${fmt(t.val)} coins</span><button class="bw-btn" data-sellt="${id}">Sell one</button></div></div>`; }).join('');
 }
 // Watch a run again from the start, at x1, x2 or x4, with a skip to the end.
-function replaySheet(s) {
-  const r = S.runs.find(x => x.id === s.id); if (!r) return '<p class="small dim">That run has gone from the log.</p>';
-  const t = TM[r.tile], rp = U.replay || {};
-  return `<h2 class="bw-title">${esc(t.name)}</h2><p class="small dim">${r.o.done ? 'Cleared' : 'Turned back'} · ${r.o.events.length} of ${t.rooms} rooms</p>${stageHtml(r, 'replay')}
-    <div class="row"><button class="bw-btn primary" data-replay="play">${rp.paused ? 'Play' : 'Pause'}</button><button class="bw-btn" data-replay="speed" aria-label="Playback speed">×${rp.speed || 1}</button><button class="bw-btn" data-replay="skip">Skip to the end</button></div>
-    <button class="bw-btn wide" data-close>Done</button>`;
-}
 const canReplay = r => !!(r && r.o && r.o.beats && r.o.beats.length);
 function reportSheet(res) {
   const { run, first, beacon, ups } = res, t = TM[run.tile], o = run.o;
@@ -1388,7 +1444,7 @@ function renderSheet() {
   else if (s.k === 'chart') body = chartSheet();
   else if (s.k === 'mastery') body = masterySheet();
   else if (s.k === 'help') body = strainHelp();
-  else if (s.k === 'replay') body = replaySheet(s);
+  else if (s.k === 'replay' || s.k === 'watch') body = watchSheet(s);
   const old = el.querySelector('.sheet'), keep = old && el.dataset.k === s.k + ':' + (s.id ?? '') ? old.scrollTop : 0;
   el.dataset.k = s.k + ':' + (s.id ?? '');
   el.innerHTML = `<div class="sheet bw-panel" role="dialog" aria-modal="true"><button class="x" data-close aria-label="Close">${icon('<path d="M6 6l12 12M18 6L6 18"/>')}</button>${body}</div>`;
@@ -1488,6 +1544,7 @@ document.addEventListener('click', e => {
   else if (d.pick && s && s.k === 'plan') { const id = +d.pick; s.sel = s.sel.includes(id) ? s.sel.filter(x => x !== id) : s.sel.length < 4 ? (CLASSES[heroById(id).cls].reach === 'melee' ? (() => { const k = s.sel.findIndex(x => CLASSES[heroById(x).cls].reach !== 'melee'); return k < 0 ? [...s.sel, id] : [...s.sel.slice(0, k), id, ...s.sel.slice(k)]; })() : [...s.sel, id]) : s.sel; renderSheet(); return; }
   else if (d.sup && s && s.k === 'plan') { const [k, n] = d.sup.split(':'); s.sup[k] = clamp(s.sup[k] + +n, 0, Math.min(have(k), 30)); renderSheet(); return; }
   else if ('send' in d && s && s.k === 'plan') { sendRun(s.id, s.sel, s.sup, s.order); U.sheet = null; renderSheet(); U.page = 'map'; }
+  else if (d.watchlive) { openSheet({ k:'watch', id:+d.watchlive, live:true }); return; }
   else if (d.watch) { const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; U.replay = { pos:0, speed:1, paused:reduce, last:0 }; openSheet({ k:'replay', id:+d.watch, back:U.sheet }); return; }
   else if (d.replay && U.replay) { const rp = U.replay, r = S.runs.find(x => x.id === U.sheet.id), n = r ? stageFrames(r).length : 1; if (d.replay === 'play') { if (rp.pos >= n - 1) rp.pos = 0; rp.paused = !rp.paused; rp.last = 0; } else if (d.replay === 'speed') rp.speed = rp.speed === 1 ? 2 : rp.speed === 2 ? 4 : 1; else if (d.replay === 'skip') { rp.pos = n - 1; rp.paused = true; } renderSheet(); return; }
   else if (d.collect) { const r = S.runs.find(x => x.id === +d.collect); const res = r && collect(r); if (res) { openSheet({ k:'report', res }); save(); } }
@@ -1585,7 +1642,7 @@ function frame(t) {
     const sig = U.page === 'map' ? S.runs.filter(r => !r.done).map(r => `${r.id}:${r.o.events.filter(e => e.at <= now() - r.start).length}:${now() >= r.end}`).join() + (S.storm.sim ? `|${S.storm.sim.wave}` : '') : '';
     if (dirty || sig !== lastSig) { lastSig = sig; render(); } else live();
   } else if (S.storm.sim) drawFoes();
-  if (U.page === 'map' || (U.sheet && U.sheet.k === 'replay')) stageTick(t);
+  if (U.page === 'map' || (U.sheet && ['replay', 'watch'].includes(U.sheet.k))) stageTick(t);
   if (U.page === 'town') cycles(t); else { for (const id in POPS) delete POPS[id]; for (const k in QUAYED) delete QUAYED[k]; }
   if (now() - lastSave > 10000) { lastSave = now(); save(); }
   requestAnimationFrame(frame);

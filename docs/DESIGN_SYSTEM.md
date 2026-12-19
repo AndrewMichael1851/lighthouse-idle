@@ -134,6 +134,7 @@ All live in `components.css`, are shown in the style guide, and start with `bw-`
 | Portrait | `.bw-portrait` | Hero faces |
 | Hero row | `.bw-hero` (+ `.bw-panel`) | Roster and party lists |
 | Run scene | `.bw-stage` with `.bw-stage-fig`, `.bw-sil-*`, `.bw-stage-cap`, `.bw-stage-party`, `.bw-stage-float`, `.bw-stage-bark`, `.bw-stage-tag`, `.bw-stage-foe` | A run played as a shadow-play scene: on each run card and in the replay sheet. The caption says in words what the picture shows, so it reads with motion off |
+| Watch screen | `.bw-watch` with `.bw-watch-rooms` (`.bw-watch-room` + `.on` / `.dim`), `.bw-watch-foe`, `.bw-watch-party` > `.bw-watch-hero` (+ `.bw-hit` / `.bw-down`), `.bw-watch-strain` with `.bw-bar-mark`, `.bw-watch-skills`, `.bw-watch-sup`, `.bw-watch-log` | The full-screen view of a live run or a replay. Rooms not yet reached stay dashed and blank; a skill chip is dim until it fires, lit (`.good`) on the beat it fires, then counts its uses. `.bw-bar-mark` is a thin red line on a bar for a threshold, such as the turn-back strain |
 | Log | `.bw-log` | Expedition and night reports |
 | Bottom nav | `.bw-nav`, `.bw-icon` | Four tabs: Map, Party, Town, Lamp. Active tab has `aria-current="page"` |
 
