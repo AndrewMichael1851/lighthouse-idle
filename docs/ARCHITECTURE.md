@@ -109,7 +109,7 @@ Hero ids are in marching order (rank 1 first). Inside `simRun`, `live()` is the 
 
 - Screens are template strings rendered into `#main` (`pMap`, `pParty`, `pTown`, `pLamp`), sheets into `#sheet`. Text from data goes through `esc()`.
 - The scene is one inline SVG built once (`sceneSvg`) with groups the engine updates: town houses and lit windows, beacons on the horizon, the beam's length, storm foes. Motion uses the shared `bw-` classes.
-- Icons are inline stroke SVG from `RES[...].icon` and `TYPES[...].icon`; portraits are SVG silhouettes per class.
+- Icons are inline stroke SVG from `RES[...].icon` and `TYPES[...].icon`; portraits are the top of each class's run-scene silhouette (`portrait(h)`, cropped by `SIL_FRAME`; the old `PORTRAITS` drawings are a fallback).
 - Tap to explain: any element with `data-tip="kind:id[:heroId]"` (written with `tipAt(kind, id, extra)`) opens `#tip` through `openTip(key)`; `tipHtml(key)` writes it from data.js (`SKILLS`, `QUIRKS`, `TRINKETS`, `CLASSES`, `RES`, `ROOM_KINDS`, `ORDERS`, and `TIPS` for terms). Kinds: skill, quirk, trinket, cls, res, room, order, term. Any tap outside closes it.
 - The run scene (`.bw-stage`) is an SVG per run card, updated in place by `stageDraw` so CSS transitions carry the motion; see Expeditions.
 

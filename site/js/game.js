@@ -714,7 +714,17 @@ const PORTRAITS = {
   diver:'<path d="M10 40c0-9 4-13 10-13s10 4 10 13z"/><circle cx="20" cy="17" r="9"/><circle cx="20" cy="17" r="4.5" class="lens"/><path d="M11 25h18v3H11z"/>',
   warden:'<path d="M10 40c0-9 4-14 10-14s10 5 10 14z"/><path d="M13 22v-6a7 7 0 0 1 14 0v6z"/><path d="M19 4h2v8h-2z"/><path d="M16 17h8v2h-8z" class="hole"/><path d="M33 6v32" class="pstroke"/><path d="M31 10l2-6 2 6z"/>',
 };
-const portrait = h => `<svg class="bw-portrait" viewBox="0 0 40 40" aria-hidden="true">${PORTRAITS[CLASSES[h.cls].portrait]}</svg>`;
+// Portraits are the hero's own run-scene silhouette (SIL_PICK), framed from the top: hat, head, shoulders and their prop.
+// Brass on oxblood; a lamp keeps its glow and glass stays sea-glass. SIL_FRAME in data.js sets the crop per class.
+const portraitCache = {};
+function portrait(h) {
+  const cls = h.cls; if (portraitCache[cls]) return portraitCache[cls];
+  const opts = SILHOUETTES[cls], sh = opts && (opts[SIL_PICK[cls] || 0] || opts[0]);
+  if (!sh) return `<svg class="bw-portrait" viewBox="0 0 40 40" aria-hidden="true">${PORTRAITS[CLASSES[cls].portrait]}</svg>`;
+  const [x, y, w] = SIL_FRAME[cls] || [0, 0, 84];
+  const lights = (sh.lights || []).map(([k, cx, cy, r]) => k === 'glow' ? `<circle class="bw-sil-lamp" cx="${cx}" cy="${cy}" r="${Math.max(3, r * 0.5)}"/>` : `<circle class="bw-sil-glass" cx="${cx}" cy="${cy}" r="${r}"/>`).join('');
+  return (portraitCache[cls] = `<svg class="bw-portrait" viewBox="${x} ${y} ${w} ${w}" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linejoin="round">${sh.d.map(d => `<path d="${d}"/>`).join('')}</g>${lights}</svg>`);
+}
 function sceneSvg() {
   const rain = Array.from({ length:18 }, (_, i) => `<path d="M${(i * 47) % 390} ${(i * 31) % 120}l-6 14"/>`).join('');
   const heavy = Array.from({ length:26 }, (_, i) => `<path d="M${(i * 29 + 11) % 390} ${(i * 53) % 140}l-8 18"/>`).join('');
@@ -1705,7 +1715,7 @@ render();
 if (!S.seen) { S.seen = true; save(); openSheet({ k:'intro' }); }
 requestAnimationFrame(frame);
 // Debug and test hooks (see CLAUDE.md): read state, roll a run, and move the clock forward.
-window.__bw = { S:() => S, scene:(id, ids, sup, order, seed) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, order || 'steady', seed || 7, true), sim:(id, ids, sup) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, 90, Math.random() * 1e9 | 0),
+window.__bw = { S:() => S, portrait:cls => portrait({ cls }), scene:(id, ids, sup, order, seed) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, order || 'steady', seed || 7, true), sim:(id, ids, sup) => simRun(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, 90, Math.random() * 1e9 | 0),
   odds:(id, ids, sup, order) => odds(TM[id], ids, sup || { oil:10, ration:4, bandage:2, tonic:0 }, order || S.order), skip:ms => { SKEW += ms; tick(); },
   send:sendRun, collect:id => collect(S.runs.find(r => r.id === id)), openTile:id => openTile(TM[id]), buildCost, recruitCost, render, marks, marksEarned, treeNodes, treeOpen, treePoints, chartOpen, chartNodes:CHART_NODES, maxParties, stars:starsOf, starsAll, board:() => S.board, claim:claimBounty, bountyText, deep:n => deepTile(n).id, tile:id => TM[id], deepOpen, kitCost, skillDue, classSkills, heroSkills };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
