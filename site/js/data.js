@@ -247,11 +247,25 @@ const BARKS = {
 // SIL_PICK says which one the game draws. lights: [kind, x, y, r], kind glow (lamp light), port or lens (sea glass), eye (foes).
 // Room kinds on the watch screen's room track: name and a 24-unit stroke icon.
 const ROOM_KINDS = {
-  fight: { name:'Fight',    icon:'<path d="M5 19L19 5M15 5h4v4M19 19L5 5M9 5H5v4"/>' },
-  trap:  { name:'Trap',     icon:'<path d="M4 19h16M6 19l3-8 3 8 3-8 3 8"/>' },
-  find:  { name:'Find',     icon:'<path d="M12 4l6 8-6 8-6-8z"/>' },
-  camp:  { name:'Camp',     icon:'<path d="M5 20l7-12 7 12M9 20l3-5 3 5"/>' },
-  boss:  { name:'Guardian', icon:'<path d="M6 11a6 6 0 0 1 12 0v5l-2 3H8l-2-3z"/><path d="M9 12h1M14 12h1M10 19v-3M14 19v-3"/>' },
+  fight: { name:'Fight',    text:'Something waits in the room. The party fights until it falls or they break.', icon:'<path d="M5 19L19 5M15 5h4v4M19 19L5 5M9 5H5v4"/>' },
+  trap:  { name:'Trap',     text:'A trap or a bad floor. Someone may be hurt and strained; a sharp eye (Wits) spots it first.', icon:'<path d="M4 19h16M6 19l3-8 3 8 3-8 3 8"/>' },
+  find:  { name:'Find',     text:'Something worth taking: loot for the haul and a little strain off.', icon:'<path d="M12 4l6 8-6 8-6-8z"/>' },
+  camp:  { name:'Camp',     text:'A safe corner. Rations take strain off everyone and patch them up.', icon:'<path d="M5 20l7-12 7 12M9 20l3-5 3 5"/>' },
+  boss:  { name:'Guardian', text:'The tile’s guardian: much tougher and hits harder. Beat it to light a beacon.', icon:'<path d="M6 11a6 6 0 0 1 12 0v5l-2 3H8l-2-3z"/><path d="M9 12h1M14 12h1M10 19v-3M14 19v-3"/>' },
+};
+// Words shown when the player taps a tag or term (the "what is this" popup). Skills, quirks, trinkets,
+// classes, supplies, rooms and orders explain themselves from their own tables.
+const TIPS = {
+  down:     { name:'Down',          text:'Knocked out of this run: no more fighting and no more blows taken. They walk home with the party and recover in town. Nobody dies.' },
+  shaken:   { name:'Shaken',        text:'Strain 75 or more. Close to breaking: at 100 a hero stops fighting. At home, shaken heroes can’t go out until they rest.' },
+  uneasy:   { name:'Uneasy',        text:'Strain 50 to 74. Still fighting, but rest, camps and a chaplain help before it gets worse.' },
+  guardian: { name:'Guardian',      text:'The tile’s guardian: much more health, harder blows and longer fights. Beating it lights a beacon.' },
+  dark:     { name:'In the dark',   text:'The oil ran out. Blows land 20% softer and strain climbs 60% faster until the run ends. A lamplighter’s flare lights one room.' },
+  tide:     { name:'The tide',      text:'Each run rolls how strong its foes are. A quiet tide means weaker foes, a hungry tide stronger ones. It’s set when the party leaves.' },
+  turnback: { name:'Turning back',  text:'The red line on a strain bar. When anyone reaches it, or half the party is down, the party turns for home with what it has.' },
+  melee:    { name:'Melee',         text:'Fights up close. Hits full strength from ranks 1 and 2, half from ranks 3 and 4.' },
+  ranged:   { name:'Ranged',        text:'Fights from a distance. Hits full strength from any rank, so belongs at the back.' },
+  rank:     { name:'Ranks',         text:'Marching order, 1 at the front. Foes aim 40% of blows at rank 1, 30% at 2, 18% at 3 and 12% at 4. Knocked-down heroes drop out and the rest step forward.' },
 };
 const SIL_PICK = { harpooner:0, diver:1, lamplighter:1, chaplain:1, gunner:0, warden:0 };
 const SILHOUETTES = {
