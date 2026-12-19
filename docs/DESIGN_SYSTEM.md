@@ -35,6 +35,7 @@ Use tokens only, never raw values (the design check fails the build otherwise).
 | `--c-oxblood` | Portrait grounds, danger button ground | Text |
 | `--c-ok` / `--c-warn` / `--c-danger` | States: steady or gained / uneasy or low / shaken, lost or storm | Decoration |
 | `--c-sky` … `--c-flash` | The illustrated scene only | UI |
+| `--c-sea-glass` | The run scene only: diving ports, goggle lenses, foes' eyes | UI, text |
 
 - **Contrast:** body and label text meet 4.5:1 on `--c-panel` and `--c-bg`. The design check measures the text tokens.
 - **States are never colour alone.** Pair a state colour with a word or shape: a SHAKEN tag, a segmented bar, a plus or minus sign.
@@ -79,6 +80,7 @@ Ornament makes it feel made by hand. It stays small and in a few fixed places.
 - **Icons:** 24-unit stroke icons, `--icon` size, 1.6 stroke, round joins, drawn in `currentColor` (`.bw-icon`). No emoji and no icon fonts.
 - **Portraits:** a 40px square, a brass silhouette on oxblood (`.bw-portrait`). Each hero class has a readable silhouette prop (harpoon, lantern, hood, goggles). Only a lantern may use the lamp colour.
 - **Scene:** flat silhouette layers, back to front: sky, moon, beam, land, buildings, tower, sea, far fog, near fog, rain, flash. Scene colours come from the scene tokens. Lit windows and lamps are the only bright pixels. Keep it under about a quarter of the screen height on a phone.
+- **Run scene (shadow play):** the party walks a side-on corridor (`.bw-stage`). Back to front: backlit fog (a radial gradient of `--c-fog-near` to `--c-sky`), black arches with the fog showing through, the dark, then the figures. Every figure is a black ink silhouette (`.bw-sil-ink`, `--c-void`) with a lamplit rim offset up and to the left (`.bw-sil-rim`, `--c-beam`). Only lamps (`.bw-sil-lamp`, `.bw-sil-halo`), glass (`.bw-sil-glass`) and foes' eyes (`.bw-sil-eye`) glow. Outlines are exaggerated so each class reads from its shape alone: one oversized prop or hat per class (sou'wester and harpoon, bell helmet, stovepipe and pole lantern, spire hood, blunderbuss, plumed helm and tower shield). Party faces right with rank 1 nearest the foe; foes are mirrored to face left. A hit turns the rim `--c-danger`, a struck foe's rim `--c-text`; in the dark the rim fades to a quarter. Shapes are data (`SILHOUETTES`, `FOE_SIL` in data.js), drawn in an 80 by 120 box with feet on y 116.
 - Pixel art from the first version is retired for new screens. Small item icons may stay pixel-drawn until they are redrawn, and must be scaled by whole numbers.
 
 ## Motion
@@ -94,6 +96,7 @@ Ornament makes it feel made by hand. It stays small and in a few fixed places.
 | Rain, lightning | `.bw-rain`, `.bw-flash` | `--dur-rain`, `--dur-flash` | Storm screens and storm nights only |
 | Boats, signs | `.bw-bob` | `--dur-bob` | |
 | Walking party | `.bw-step`, `.bw-scroll` | `--dur-step`, `--dur-scroll` | Only while a run is under way |
+| Run scene beats | `.bw-stage-fig` + `.bw-lunge` / `.bw-hit` / `.bw-struck` / `.bw-down`, `.bw-stage-walk` | `--dur-beat`, `--dur-walk` | Lunge tips a figure forward, down slumps it; poses turn about the feet. The corridor scrolls only while walking |
 | Work flat out | `.bw-bar-flow` | `--dur-flow` | Stripes run along a full bar when batches come faster than about one every 1.5s |
 | A gain floats up | `.bw-float` | `--dur-float` | One per building per 0.7s at most, on the Town screen only |
 | Ledger rows appear | `.bw-ledger li` with `--i` | `--dur-reward` | Staggered 80ms a row; the welcome back report |
@@ -130,6 +133,8 @@ All live in `components.css`, are shown in the style guide, and start with `bw-`
 | Stars | `.bw-stars` with five `<i>`, `.on` when earned | Tile mastery pips on the chart, tile sheet and reports. Decorative (`aria-hidden`): the tile's label or nearby words say the count |
 | Portrait | `.bw-portrait` | Hero faces |
 | Hero row | `.bw-hero` (+ `.bw-panel`) | Roster and party lists |
+| Run scene | `.bw-stage` with `.bw-stage-fig`, `.bw-sil-*`, `.bw-stage-cap`, `.bw-stage-party`, `.bw-stage-float`, `.bw-stage-bark`, `.bw-stage-tag`, `.bw-stage-foe` | A run played as a shadow-play scene: on each run card and in the replay sheet. The caption says in words what the picture shows, so it reads with motion off |
+| Watch screen | `.bw-watch` with `.bw-watch-rooms` (`.bw-watch-room` + `.on` / `.dim`), `.bw-watch-foe`, `.bw-watch-party` > `.bw-watch-hero` (+ `.bw-hit` / `.bw-down`), `.bw-watch-strain` with `.bw-bar-mark`, `.bw-watch-skills`, `.bw-watch-sup`, `.bw-watch-log` | The full-screen view of a live run or a replay. Rooms not yet reached stay dashed and blank; a skill chip is dim until it fires, lit (`.good`) on the beat it fires, then counts its uses. `.bw-bar-mark` is a thin red line on a bar for a threshold, such as the turn-back strain |
 | Log | `.bw-log` | Expedition and night reports |
 | Bottom nav | `.bw-nav`, `.bw-icon` | Four tabs: Map, Party, Town, Lamp. Active tab has `aria-current="page"` |
 
